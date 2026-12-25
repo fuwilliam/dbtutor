@@ -1,0 +1,24 @@
+---
+import { Code } from 'astro:components'; import Base from '../../layouts/Base.astro'; import Prose from '../../components/Prose.astro'; import { exercises, study } from '../../lib/content'; import { TOPICS, type Topic } from '../../lib/quiz';
+export const getStaticPaths = () => Object.keys(TOPICS).map((topic) => ({ params: { topic } }));
+const t = +Astro.params.topic as Topic, base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), sections = study.filter((s) => s.topic === t), next = TOPICS[(t + 1) as Topic];
+---
+<Base title={`${TOPICS[t]}: study notes`} layout="home"><article data-topic={t}>
+<header><p><a href={`${base}study/`}>Study notes</a></p><h1>{TOPICS[t]}</h1><nav aria-label="Sections">{sections.map((s) => <a href={`#${s.id}`}>{s.title}</a>)}</nav></header>
+{sections.map((s) => <section id={s.id}><h2>{s.title}</h2>
+  <div class="st-body"><div>{s.text.trim().split(/\n\n/).map((p) => <p><Prose text={p} /></p>)}</div>{s.code && <Code code={s.code.trimEnd()} lang={s.lang as 'sql'} theme="vitesse-dark" class="st-code" />}</div>
+  {s.table && <div class="scroll"><table><thead><tr>{s.table.head.map((h) => <th><Prose text={h} /></th>)}</tr></thead><tbody>{s.table.rows.map((r) => <tr>{r.map((c) => <td><Prose text={c} /></td>)}</tr>)}</tbody></table></div>}
+  {s.trap && <p class="st-trap"><strong>Watch out.</strong> <Prose text={s.trap} /></p>}
+  <p class="st-links"><a class="btn" href={`${base}practice/?section=${s.id}`}>Practice {s.questions.length} questions</a>{s.exercises.map((id) => <a href={`${base}learn/${id}/`}>Exercise: {exercises.find((e) => e.id === id)!.title}</a>)}<a href={`https://docs.getdbt.com${s.docs}`} target="_blank" rel="noreferrer">dbt docs</a></p>
+</section>)}
+<p class="st-next">{next ? <a class="btn primary" href={`${base}study/${t + 1}/`}>Next: {next}</a> : <a class="btn primary" href={`${base}exam/`}>Try the mock exam</a>}</p>
+</article></Base>
+<style>
+header { padding: 1.6rem 1.8rem 1.8rem; border-radius: 18px; background: var(--c); color: var(--on-color); } header p { margin: 0 0 2.5rem; } header a { color: inherit; } header h1 { margin: 0 0 1rem; } header nav { display: flex; flex-wrap: wrap; gap: .35rem 1.4rem; font-weight: 550; }
+section { padding-top: 4.5rem; scroll-margin-top: calc(var(--head) - 3rem); } section h2 { font-size: clamp(1.7rem, 3.4vw, 2.4rem); line-height: 1.05; margin: 0 0 1.2rem; }
+.st-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.5rem 3rem; align-items: start; } .st-body p { margin: 0 0 1rem; max-width: 62ch; font-size: 1.0625rem; }
+.st-body :global(.st-code) { margin: .3rem 0 0; padding: 1.2rem 1.3rem; border-radius: 12px; background: #071d18 !important; font: 13px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .st-body :global(.st-code code) { font: inherit; background: none; padding: 0; overflow-wrap: normal; }
+.scroll { margin-top: 1.2rem; } .st-trap { margin: 1.4rem 0 0; max-width: 75ch; padding-left: 1rem; border-left: 4px solid var(--c); }
+.st-links { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.5rem; margin: 1.6rem 0 0; } .st-next { margin: 5rem 0 0; }
+@media (max-width: 860px) { .st-body { grid-template-columns: minmax(0, 1fr); } header { padding: 1.2rem; } header p { margin-bottom: 1.5rem; } }
+</style>

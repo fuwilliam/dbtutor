@@ -4,11 +4,11 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const topics = Object.entries(TOPICS).map(([t, name]) => ({ t, name, ex: exercises.filter((e) => e.topic === +t).length, qs: questions.filter((q) => q.topic === +t).length }));
 ---
 <Base title="dbtutor" layout="home">
-<div class="hero"><h1>Learn dbt in your browser</h1><div><p>Exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. It all runs on dbt Core 1.11, with nothing to install.</p>
-<div class="row"><a class="btn primary" href={`${base}learn/`}>Start the exercises</a><a class="btn" href={`${base}practice/`}>Practice questions</a></div></div></div>
+<div class="hero"><h1>Learn dbt in your browser</h1><div><p>Study notes, exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. It all runs on dbt Core 1.11, with nothing to install.</p>
+<div class="row"><a class="btn primary" href={`${base}learn/`}>Start the exercises</a><a class="btn" href={`${base}study/`}>Read the study notes</a></div></div></div>
 <TryDag client:load />
 <h2 class="big">{exercises.length} exercises, {questions.length} questions</h2>
-<ul class="topics">{topics.map((t) => <li data-topic={t.t}><h3>{t.name}</h3><p><a href={`${base}learn/#topic-${t.t}`} aria-label={`${t.ex} exercises on ${t.name}`}><b>{t.ex}</b> exercises</a><a href={`${base}practice/?topic=${t.t}`} aria-label={`${t.qs} questions on ${t.name}`}><b>{t.qs}</b> questions</a></p></li>)}</ul>
+<ul class="topics">{topics.map((t) => <li data-topic={t.t}><h3>{t.name}</h3><p><a href={`${base}study/${t.t}/`} aria-label={`Study notes on ${t.name}`}>Study notes</a><a href={`${base}learn/#topic-${t.t}`} aria-label={`${t.ex} exercises on ${t.name}`}><b>{t.ex}</b> exercises</a><a href={`${base}practice/?topic=${t.t}`} aria-label={`${t.qs} questions on ${t.name}`}><b>{t.qs}</b> questions</a></p></li>)}</ul>
 <section class="exam"><div><h2>Mock exam</h2><p>All six official question formats, a clock, and a score for each topic at the end.</p><a class="btn" href={`${base}exam/`}>Go to the mock exam</a></div>
 <dl><div><dd>{EXAM.questions}</dd><dt>questions</dt></div><div><dd>{EXAM.minutes}</dd><dt>minutes</dt></div><div><dd>{EXAM.pass * 100}%</dd><dt>to pass</dt></div></dl></section>
 </Base>

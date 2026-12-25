@@ -1,6 +1,14 @@
 title: Build only what changed
 topic: 7
 brief: "This is a CI job in miniature. Production artifacts are in `prod_state/`, dev is empty, and `dim_customers` was edited. Build only the modified model and anything downstream, reading unchanged parents from production."
+learn:
+  text: "`state:modified` compares your project with a saved manifest and picks what changed. `--defer` lets those models read unchanged parents from production, so you don't have to build them."
+  code: |
+    # what changed?
+    dbt ls --select state:modified --state path/to/artifacts
+
+    # read parents I haven't built from production
+    dbt run --select my_model --defer --state path/to/artifacts
 open: models/marts/dim_customers.sql
 files: {}
 setup: [dbt build --target prod, cp -r target prod_state, rm -r target]

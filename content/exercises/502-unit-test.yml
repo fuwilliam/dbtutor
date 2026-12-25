@@ -1,6 +1,20 @@
 title: Unit test the logic
 topic: 5
 brief: "`daily_revenue` should ignore cancelled orders, but there's a bug and every data test passes anyway. Write a unit test named `ignores_cancelled_orders` that catches it, watch it fail, then fix the model."
+learn:
+  text: "A unit test feeds made-up rows to a model and compares the result with what you expect. It catches wrong logic that data tests can't see. List only the columns the model uses."
+  code: |
+    unit_tests:
+      - name: ignores_test_accounts
+        model: signups_per_day
+        given:
+          - input: ref('stg_signups')
+            rows:
+              - {signup_id: 1, day: 2026-01-05, is_test: false}
+              - {signup_id: 2, day: 2026-01-05, is_test: true}
+        expect:
+          rows:
+            - {day: 2026-01-05, signups: 1}
 open: models/marts/_unit_tests.yml
 files:
   models/marts/daily_revenue.sql: |

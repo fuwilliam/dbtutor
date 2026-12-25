@@ -1,0 +1,26 @@
+---
+import Base from '../../layouts/Base.astro'; import { exercises, study } from '../../lib/content'; import { TOPICS, type Topic } from '../../lib/quiz';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), topics = Object.entries(TOPICS).map(([t, name]) => ({ t, name, sections: study.filter((s) => s.topic === (+t as Topic)) }));
+const first = ['lineage', 'first-mart', 'source', 'generic-tests', 'compiled-sql', 'materializations', 'selectors', 'incremental'].map((id) => exercises.find((e) => e.id === id)!);
+const link = (id: string) => { const s = study.find((s) => s.id === id)!; return `${base}study/${s.topic}/#${id}`; };
+const news: [string, [string, string?][]][] = [
+  ['1.11', [['User-defined functions as a resource, in a functions/ folder'], ['Deprecation warnings are on by default']]],
+  ['1.10', [['The --sample flag', 'commands'], ['Test inputs go under arguments', 'data-tests'], ['Freshness and access move into config', 'freshness']]],
+  ['1.9', [['Microbatch incremental models', 'microbatch'], ['Snapshots are defined in YAML', 'snapshots']]],
+  ['1.8', [['Unit tests', 'unit-tests'], ['tests: is renamed to data_tests:', 'data-tests'], ['The --empty flag', 'commands']]],
+  ['1.6', [['dbt retry', 'retry'], ['dbt clone', 'clone'], ['Deprecation dates for models', 'versions']]],
+  ['1.5', [['Model contracts', 'contracts'], ['Model versions', 'versions'], ['Groups and access', 'access']]],
+];
+---
+<Base title="Study notes" layout="home"><h1>Study notes</h1><p class="lede">A refresher on everything in the exam. Each section has an example, the mistakes people make, and questions to check yourself with.</p>
+<ul class="st-topics">{topics.map((t) => <li data-topic={t.t}><h2><a href={`${base}study/${t.t}/`}>{t.name}</a></h2><ul>{t.sections.map((s) => <li><a href={`${base}study/${t.t}/#${s.id}`}>{s.title}</a></li>)}</ul></li>)}</ul>
+<div class="st-two"><section><h2>If you're rusty, start with these</h2><p>Eight exercises that bring back the basics, easiest first.</p><ol>{first.map((e) => <li><a href={`${base}learn/${e.id}/`}>{e.title}</a></li>)}</ol></section>
+<section><h2>What's new since you last used dbt</h2><table><thead><tr><th>Version</th><th>Added</th></tr></thead><tbody>{news.map(([v, l]) => <tr><td class="n">{v}</td><td>{l.map(([text, id]) => <div>{id ? <a href={link(id)}>{text}</a> : text}</div>)}</td></tr>)}</tbody></table></section></div>
+</Base>
+<style>
+ul { list-style: none; margin: 0; padding: 0; } h2 { margin: 0 0 .75rem; }
+.st-topics { border-bottom: 1px solid var(--line-strong); } .st-topics > li { display: grid; grid-template-columns: 22rem minmax(0, 1fr); gap: .75rem 2rem; padding: 1.4rem 0; border-top: 1px solid var(--line-strong); } .st-topics h2 { margin: 0; font-size: 1.6rem; line-height: 1.1; } .st-topics h2 a { color: inherit; text-decoration: none; display: flex; gap: .7rem; } .st-topics h2 a:hover { text-decoration: underline; } .st-topics h2 a::before { content: ""; flex: none; width: .9rem; height: .9rem; margin-top: .28rem; border-radius: 3px; background: var(--c); }
+.st-topics li ul { columns: 2; column-gap: 2rem; } .st-topics li li { break-inside: avoid; padding: .15rem 0; } .st-topics li li a { color: var(--ink); text-decoration-color: var(--line-strong); }
+.st-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 3rem 5rem; margin-top: 4.5rem; } .st-two ol { margin: 0; padding-left: 1.4rem; } .st-two ol li { padding: .3rem 0; }
+@media (max-width: 860px) { .st-topics > li, .st-two { grid-template-columns: minmax(0, 1fr); } } @media (max-width: 480px) { .st-topics li ul { columns: 1; } }
+</style>

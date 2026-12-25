@@ -6,3 +6,5 @@
 .ex-solved { padding: 1.1rem; border-radius: 10px; background: var(--pass-soft); } .ex-solved h2 { color: var(--pass); margin-bottom: .35rem; } .ex-solved p { margin: 0 0 1rem; font-size: .9375rem; } .ex-solved .row { gap: 1rem; font-size: .9375rem; }
 .ex-hints ol { margin: 0 0 1rem; padding-left: 1.2rem; font-size: .9375rem; } .ex-hints li { margin: .4rem 0; } .ex-hints summary { cursor: pointer; font-size: .9375rem; } .ex-hints pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 @media (max-width: 760px) { .ex-topic { grid-template-columns: 1fr; } .ex-topic header { display: flex; align-items: baseline; justify-content: space-between; } .ex-top { gap: 1rem; } }
+.ex-topic li small { margin-left: auto; color: var(--dim); }
+.ex-learn { margin-bottom: 1.6rem; padding-bottom: 1.6rem; border-bottom: 1px solid var(--line); font-size: .9375rem; } .ex-learn p { margin: 0 0 .8rem; line-height: 1.6; } .ex-learn pre { margin: 0 0 .8rem; padding: .8rem .9rem; border-radius: 8px; background: #071d18; color: #fff2df; font: 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; } .ex-hints > p { margin: 0; font-size: .9375rem; }

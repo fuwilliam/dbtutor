@@ -1,6 +1,17 @@
 title: Stop bad data from spreading
 topic: 4
 brief: "Bad data reached the marts. Order 7 has no customer. Add a `not_null` test on `stg_orders.customer_id` so `dbt build` stops before `fct_orders`. The `city` test is only informational, so it should warn and not block anything."
+learn:
+  text: "`dbt build` tests each model before it builds the next one. A failed test skips everything downstream. With `severity: warn`, dbt reports the problem and carries on."
+  code: |
+    columns:
+      - name: payment_id
+        data_tests: [unique, not_null]     # stops the build
+      - name: method
+        data_tests:
+          - accepted_values:
+              arguments: {values: [card, cash]}
+              config: {severity: warn}     # only reports
 open: models/staging/_staging.yml
 files:
   raw/orders_patch.md: "Order 7 was loaded without a customer.\n"

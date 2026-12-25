@@ -1,6 +1,12 @@
 title: Resume a failed run
 topic: 7
 brief: "The nightly `dbt build` just failed on one model. Fix `fct_orders`, then pick up from the point of failure without rebuilding what already succeeded."
+learn:
+  text: "After a failure you don't have to start again. `dbt retry` reads the results of the last command and runs only the nodes that failed or were skipped. Fix the cause first, and don't run another command in between, because it would overwrite the results."
+  code: |
+    dbt build      # 1 error, 2 skipped
+    # fix the model
+    dbt retry      # runs those 3
 open: models/marts/fct_orders.sql
 files:
   models/marts/fct_orders.sql: |

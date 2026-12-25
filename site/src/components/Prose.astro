@@ -1,0 +1,5 @@
+---
+// The same small format as Text.tsx (`code` and **bold**), for static pages.
+const parts = (Astro.props.text as string).split(/(`[^`]+`|\*\*[^*]+\*\*)/);
+---
+{parts.map((s) => s.startsWith('`') && s.length > 2 ? <code>{s.slice(1, -1)}</code> : s.startsWith('**') ? <strong>{s.slice(2, -2)}</strong> : s)}

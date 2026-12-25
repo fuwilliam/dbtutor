@@ -9,6 +9,7 @@ describe('rewards', () => {
     expect(medal([], 30)).toBeUndefined(); expect(medal(['e1-0'], 30)).toBe('bronze'); expect(medal(all, 23)).toBe('silver'); expect(medal(all, 24)).toBe('gold');
   });
   it('never takes a point back when a question is missed later', () => { expect(rewards({ ...none, answers: right(of(5), false) }, c).points).toBe(25); });
+  it('waits with credit until an exercise is solved without the solution', () => { expect(rewards({ ...none, done: ['e1-0'], helped: ['e1-0'] }, c)).toMatchObject({ points: 0, solved: 0 }); });
   it('gives nothing for a blank exam', () => { expect(rewards({ ...none, exams: [{ at: 1, score: 0, total: 65, topics: {} }] }, c).points).toBe(0); });
   it('ignores ids that no longer exist', () => { expect(rewards({ ...none, done: ['gone'], answers: right(['gone']) }, c).points).toBe(0); });
   it('reaches the top level only with everything nearly done', () => {

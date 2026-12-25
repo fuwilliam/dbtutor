@@ -1,0 +1,236 @@
+# Study notes. Each section: text, code, table, trap (easy to mix up), docs, exercises, questions, and try (commands checked on real dbt).
+- id: refs
+  title: Sources, refs and layers
+  text: |
+    A model is a `select` statement in a `.sql` file. dbt wraps it in the `create table` or `create view` for you, and the file name becomes the model name.
+
+    `source()` points at raw tables that something else loads. `ref()` points at other models. Both do two jobs: they fill in the right schema for the current target, and they tell dbt what depends on what. A table name typed by hand does neither, so dbt may build things in the wrong order.
+
+    Staging models rename and cast, one per source table, and are the only ones that use `source()`. Intermediate models hold shared logic. Marts are what people query.
+  lang: sql
+  code: |
+    -- models/staging/stg_payments.sql
+    select id as payment_id, order_id, amount_cents / 100.0 as amount
+    from {{ source('shop', 'payments') }}
+
+    -- models/marts/fct_payments.sql
+    select order_id, sum(amount) as paid
+    from {{ ref('stg_payments') }}
+    group by 1
+  table:
+    head: [Write, For]
+    rows: [["`source('shop', 'orders')`", A raw table declared in YAML], ["`ref('stg_orders')`", "Another model, a seed or a snapshot"], ["`{{ this }}`", The current model's own table]]
+  docs: /reference/dbt-jinja-functions/ref
+  exercises: [lineage, first-mart]
+  questions: [m25, m26, m28, m62, m63, m65]
+  try: {run: [{cmd: dbt ls --select +fct_orders --resource-type model, out: stg_orders}, {cmd: dbt compile --select stg_orders, out: '"raw"\."orders"'}]}
+- id: selectors
+  title: Selecting nodes
+  text: |
+    Most commands take `--select`. A plus sign adds parents or children, and it sits on the side you want to travel. A number limits how many steps.
+
+    A space means "or". A comma means "and", with no space around it. `--exclude` uses the same syntax and is applied last.
+
+    `@model` is for building from nothing: it takes the model, everything downstream, and every parent those downstream models need.
+  lang: sh
+  code: |
+    dbt ls --select +fct_orders            # and all its parents
+    dbt ls --select fct_orders+1           # and its direct children
+    dbt ls --select tag:nightly,path:models/marts    # both must be true
+    dbt ls --select config.materialized:table --exclude fct_orders
+  table:
+    head: [Selector, Picks]
+    rows: [["`+a`", a and everything upstream], ["`a+`", a and everything downstream], ["`2+a`", a and two levels of parents], ["`@a`", "a, its children, and all their parents"], ["`a b`", Either one (union)], ["`+a,+b`", Only what both share (intersection)], ["`tag:x`", Nodes with that tag], ["`source:shop+`", Everything built from that source]]
+  trap: "`+a,+b` is the overlap of the two sets. `+a +b` is everything in either."
+  docs: /reference/node-selection/syntax
+  exercises: [selectors]
+  questions: [m01, m02, m03, m27, m30, m31, m67]
+  try: {run: [{cmd: "dbt ls --resource-type model --select +daily_revenue,+dim_customers", out: "(?s)^(?!.*stg_customers).*fct_orders"}, {cmd: "dbt ls --resource-type model --select 1+fct_orders", out: "(?s)^(?!.*stg_products).*int_order_totals"}]}
+- id: materializations
+  title: Materializations
+  text: |
+    The materialization decides what dbt leaves in the warehouse.
+
+    Start with a view. Move to a table when people query it often and the view gets slow. Move to incremental when rebuilding the table takes too long. Use ephemeral for small helper logic nobody needs to query.
+
+    An ephemeral model is never created. dbt pastes its SQL into each model that refs it, so you can't query it and errors show up in the models that use it.
+  lang: yaml
+  code: |
+    # dbt_project.yml
+    models:
+      my_project:
+        staging:
+          +materialized: view
+        marts:
+          +materialized: table
+  table:
+    head: [Type, What dbt builds, Good for]
+    rows: [[view, A saved query, Staging and light logic], [table, A full copy on every run, Marts that people query often], [incremental, "A table it adds to or updates", Large and growing data], [ephemeral, "Nothing, the SQL is pasted in", Small shared steps], [materialized view, A view the warehouse refreshes, "Platforms that support it"]]
+  docs: /docs/build/materializations
+  exercises: [materializations]
+  questions: [m04, m06, m68]
+  try: {run: [{cmd: dbt run, out: "Done. PASS=7"}, {cmd: "sql \"select table_name, table_type from information_schema.tables where table_schema = 'main'\"", out: "(?s)^(?!.*int_order_totals).*fct_orders"}]}
+- id: config
+  title: Config, variables and environments
+  text: |
+    You can set config in three places. The closest one to the model wins: `config()` in the file, then its properties YAML, then `dbt_project.yml`. Tags are the exception: they add up. In `dbt_project.yml`, put a `+` before config keys so dbt doesn't read them as folder names.
+
+    A custom `schema` is added to the target schema by default, so `marketing` becomes `dev_ana_marketing`. That keeps developers out of each other's way. Change it by overriding the `generate_schema_name` macro.
+
+    Use `target.name` when something should differ between dev and production, `var()` for project settings and `env_var()` for values from the machine, such as passwords.
+  lang: sql
+  code: |
+    {{ config(materialized='table', alias='orders', tags=['finance']) }}
+
+    select * from {{ ref('stg_orders') }}
+    where quantity >= {{ var('min_items', 1) }}
+    {% if target.name == 'dev' %}
+      and ordered_at > current_date - 30
+    {% endif %}
+  table:
+    head: [Config, Does]
+    rows: [["`alias`", Names the table differently from the file], ["`schema`", "Adds a custom schema after the target's own"], ["`tags`", "Labels to select by, and they add up"], ["`enabled: false`", Leaves the model out of the project], ["`pre-hook`, `post-hook`", Runs SQL before or after one model], ["`on-run-end`", Runs once after the whole command]]
+  trap: "`--vars` on the command line beats `vars:` in the project file, which beats the default inside `var()`."
+  docs: /reference/configs-and-properties
+  exercises: [materializations, macro]
+  questions: [m05, m19, m29, m32, m33, m34, m64, m66, m70]
+  try: {files: {models/marts/daily_revenue.sql: "{{ config(schema='finance') }}\nselect count(*) as orders from {{ ref('fct_orders') }}\n"}, run: [{cmd: dbt run --select +daily_revenue, out: main_finance.daily_revenue}]}
+- id: commands
+  title: Commands and cheap checks
+  text: |
+    `dbt build` is the one to use most. It runs seeds, models, snapshots and tests together in DAG order, and stops bad data from reaching the next model. `dbt run` only builds models.
+
+    Two flags make development cheaper. `--empty` runs all the SQL with zero input rows, so it finds broken columns and types but nothing about the data. `--sample` reads a slice of real rows by time, and only limits inputs that have an `event_time`.
+  lang: sh
+  code: |
+    dbt build --empty                     # is the SQL valid?
+    dbt run --sample="3 days"             # does it look right on recent rows?
+    dbt show --select fct_orders --limit 10
+    dbt show --inline "select count(*) from {{ ref('fct_orders') }}"
+  table:
+    head: [Command, Does]
+    rows: [["`dbt build`", "Seeds, models, snapshots and tests in order"], ["`dbt run`", Models only], ["`dbt test`", "Data tests and unit tests"], ["`dbt parse`", "Checks the project, no SQL is run"], ["`dbt compile`", Writes the final SQL without building], ["`dbt show`", Previews rows], ["`dbt run-operation`", Runs a macro], ["`dbt debug`", "Checks the profile and connection"]]
+  trap: An empty build passes `unique` and `not_null`, because there are no rows to fail.
+  docs: /reference/dbt-commands
+  exercises: [empty-sample]
+  questions: [m14, m15, m24, m50, m51, m60, m61]
+  try: {run: [{cmd: dbt build --empty, out: "Done. PASS=11"}, {cmd: 'sql "select count(*) from fct_orders"', out: "\\| 0 "}]}
+- id: incremental
+  title: Incremental models
+  text: |
+    The first run builds the whole table. Later runs process only what your filter lets through, then add it to the table.
+
+    `is_incremental()` is true when the model is incremental, its table already exists, and you didn't pass `--full-refresh`. Put the filter inside that `if`.
+
+    `unique_key` tells dbt which existing rows to replace. Without it, dbt can only add rows, so a changed order shows up twice. Adding the key later doesn't clean up duplicates that are already there: run once with `--full-refresh`.
+
+    Filter on when a row was loaded, not when the event happened, or late rows get missed.
+  lang: sql
+  code: |
+    {{ config(materialized='incremental', unique_key='payment_id') }}
+
+    select payment_id, order_id, amount, loaded_at
+    from {{ ref('stg_payments') }}
+    {% if is_incremental() %}
+    where loaded_at > (select max(loaded_at) from {{ this }})
+    {% endif %}
+  table:
+    head: [Strategy, Existing rows]
+    rows: [["`append`", "Left alone, new rows are added"], ["`merge`", Updated where the key matches], ["`delete+insert`", "Matching keys are deleted, then inserted"], ["`insert_overwrite`", Whole partitions are replaced], ["`microbatch`", Whole time batches are replaced]]
+  trap: "`on_schema_change` defaults to `ignore`, so a new column is silently left out. None of its options fill in old rows."
+  docs: /docs/build/incremental-models
+  exercises: [incremental]
+  questions: [m07, m08, m09, m10, m11, m35, m36, m37, m38, m39, m40, m44, m69]
+  try: {files: {models/marts/fct_orders.sql: "{{ config(materialized='incremental', unique_key='order_id') }}\nselect o.order_id, o.customer_id, o.status, o.ordered_at, o.loaded_at, t.items, t.order_total\nfrom {{ ref('stg_orders') }} o\njoin {{ ref('int_order_totals') }} t using (order_id)\n{% if is_incremental() %}\nwhere o.loaded_at > (select max(loaded_at) from {{ this }})\n{% endif %}\n"}, setup: [dbt build], run: [{cmd: dbt run-operation new_day, out: ""}, {cmd: dbt run --select +fct_orders, out: "incremental model main.fct_orders"}, {cmd: 'sql "select count(*), count(distinct order_id) from fct_orders"', out: "33 +\\| 33"}]}
+- id: microbatch
+  title: Microbatch
+  text: |
+    Microbatch is an incremental strategy for large event data. You give it a time column, a batch size and a start date, and dbt runs one query per batch and writes the filter itself. You don't use `is_incremental()`.
+
+    A normal run processes the current batch plus `lookback` earlier ones (1 by default), which picks up late rows. If a batch fails, `dbt retry` runs only that batch again.
+
+    Set `event_time` on the upstream models too. Without it, every batch reads the whole parent.
+  lang: sql
+  code: |
+    {{ config(
+        materialized='incremental',
+        incremental_strategy='microbatch',
+        event_time='viewed_at',
+        batch_size='day',
+        begin='2026-01-01'
+    ) }}
+    select page_id, viewed_at from {{ ref('stg_page_views') }}
+  table:
+    head: [Setting, Means]
+    rows: [["`event_time`", "The column that says when a row happened"], ["`batch_size`", "hour, day, month or year"], ["`begin`", The first batch for a full build], ["`lookback`", How many earlier batches to redo], ["`--event-time-start`", "Start of a backfill, included"], ["`--event-time-end`", "End of a backfill, not included"]]
+  docs: /docs/build/incremental-microbatch
+  exercises: [microbatch]
+  questions: [m12, m13, m41, m42, m43]
+- id: snapshots
+  title: Snapshots
+  text: |
+    A snapshot keeps the history of rows that get overwritten at the source. Each time you run it, dbt compares the current rows with the last version and adds a new row for anything that changed.
+
+    The `timestamp` strategy trusts an `updated_at` column. The `check` strategy compares the columns you list, for sources without one.
+
+    A snapshot only sees what is there when it runs. If an order changes twice between two runs, the middle state is lost.
+  lang: yaml
+  code: |
+    snapshots:
+      - name: customers_snapshot
+        relation: ref('stg_customers')
+        config:
+          unique_key: customer_id
+          strategy: timestamp
+          updated_at: updated_at
+  table:
+    head: [Column or config, Means]
+    rows: [["`dbt_valid_from`", When this version started], ["`dbt_valid_to`", "When it ended, null for the current one"], ["`dbt_scd_id`", A unique key for each version], ["`hard_deletes: ignore`", "Deleted rows stay as current (default)"], ["`hard_deletes: invalidate`", "The last version gets an end date"], ["`hard_deletes: new_record`", "A new row marks the deletion"]]
+  trap: "`dbt snapshot` and `dbt build` run snapshots. `dbt run` doesn't."
+  docs: /docs/build/snapshots
+  exercises: [snapshot]
+  questions: [m16, m17, m18, m45, m46, m47, m48, m49]
+- id: seeds
+  title: Seeds and packages
+  text: |
+    A seed is a small CSV in `seeds/` that dbt loads as a table. It suits short lists that rarely change and belong in version control, such as country codes. It isn't a way to load real data. You use `ref()` to read one.
+
+    If a column is read as the wrong type, set `column_types`. Postal codes that lose their leading zero are the classic case. If you change the columns of the CSV, run `dbt seed --full-refresh`.
+
+    A package is someone else's dbt project. List it in `packages.yml` and run `dbt deps`. Commit `package-lock.yml` so everyone gets the same versions.
+  lang: yaml
+  code: |
+    # packages.yml
+    packages:
+      - package: dbt-labs/dbt_utils
+        version: [">=1.3.0", "<2.0.0"]
+
+    # dbt_project.yml
+    seeds:
+      my_project:
+        postal_codes:
+          +column_types: {code: varchar}
+  docs: /docs/build/seeds
+  exercises: [seed]
+  questions: [m22, m23, m52, m53, m54, m55]
+  try: {files: {seeds/regions.csv: "city,region\nLisbon,South\nPorto,North\nBraga,North\nFaro,South\n"}, run: [{cmd: dbt seed, out: "loaded seed file main.regions"}, {cmd: dbt show --select regions, out: Porto}]}
+- id: python-grants
+  title: Python models and grants
+  text: |
+    A Python model is a `.py` file with a `model(dbt, session)` function that returns one DataFrame. Use it for things SQL is bad at, such as statistics libraries. It can be a table or incremental, not a view or ephemeral. Read inputs with `dbt.ref()`, or the lineage breaks.
+
+    Grants give roles access to a model each time it's built. A more specific `grants` replaces a less specific one. Put `+` before the privilege to add to it instead.
+  lang: python
+  code: |
+    # models/marts/order_stats.py
+    def model(dbt, session):
+        dbt.config(materialized="table")
+        orders = dbt.ref("fct_orders")
+        return orders.describe()
+  table:
+    head: [In the YAML, Result]
+    rows: [["`grants: {select: ['analyst']}`", "analyst only, replaces what the folder set"], ["`grants: {'+select': ['analyst']}`", analyst as well as what the folder set], ["`grants: {select: []}`", Access is taken away], ["No `grants` at all", dbt leaves access as it is]]
+  trap: "In `dbt_project.yml`, write `+grants:`. Without the plus, dbt takes it for a folder name, warns about an unused path, and grants nothing."
+  docs: /reference/resource-configs/grants
+  exercises: []
+  questions: [m20, m21, m56, m57, m58, m59]

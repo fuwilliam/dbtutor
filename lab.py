@@ -20,7 +20,7 @@ def pick(name):
 def start(i):
     e = load(exercises[i])
     sandbox.reset(e.get("files") or {}, e.get("setup") or [], e.get("after_setup") or {})
-    print(f"\n== {e['title']} ==\n{e['brief']}\n\nEdit: workspace/project/{e['open']}\nTry:  " + "\n      ".join(e["try"]) + "\nThen: check, hint, solution, next, list, quit")
+    print(f"\n== {e['title']} ==\n{e['learn']['text']}\n\n{e['learn']['code']}\nYour task: {e['brief']}\n\nEdit: workspace/project/{e['open']}\nTry:  " + "\n      ".join(e["try"]) + "\nThen: check, hint, solution, next, list, quit")
     return e, 0
 
 def main():

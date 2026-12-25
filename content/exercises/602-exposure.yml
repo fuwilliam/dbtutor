@@ -1,6 +1,14 @@
 title: Declare who uses your data
 topic: 6
 brief: "The finance team has a dashboard built on `daily_revenue` and `dim_customers`. Declare it as an exposure named `finance_dashboard`, then build everything it needs with one selector."
+learn:
+  text: "An exposure tells dbt about something outside the project that uses your models, such as a dashboard. It needs a name, a type, an owner and the models it reads. You can then select everything it needs."
+  code: |
+    exposures:
+      - name: churn_notebook
+        type: notebook
+        owner: {name: Data science}
+        depends_on: [ref('dim_customers')]
 open: models/marts/_exposures.yml
 files:
   models/marts/_exposures.yml: |

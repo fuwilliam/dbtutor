@@ -1,5 +1,5 @@
 // Levels, medals and trophies. Everything is worked out from saved progress, so nothing extra is stored and nothing is ever lost.
-import type { Progress } from './progress'; import { EXAM, TOPICS, type Topic } from './quiz';
+import { gotIt, type Progress } from './progress'; import { EXAM, TOPICS, type Topic } from './quiz';
 export interface Counts { exercises: Record<string, Topic>; questions: Record<string, Topic> } // id -> topic
 export type Medal = 'bronze' | 'silver' | 'gold';
 export interface Award { id: string; name: string; how: string; image: string; have: number; need: number }
@@ -12,7 +12,7 @@ export const SAT = 0.3;
 const startOf = (level: number) => 25 * level * (level - 1), TOP = 8;
 
 export function rewards(p: Progress, c: Counts) {
-  const solved = Object.keys(c.exercises).filter((id) => p.done.includes(id)), right = Object.keys(c.questions).filter((id) => p.answers[id]?.right > 0);
+  const solved = Object.keys(c.exercises).filter((id) => p.done.includes(id) && !p.helped?.includes(id)), right = Object.keys(c.questions).filter((id) => gotIt(p.answers[id]));
   const sat = p.exams.some((e) => e.score / e.total >= SAT), passed = p.exams.some((e) => e.score / e.total >= EXAM.pass), all = Object.keys(c.exercises).length;
   const points = solved.length * POINTS.exercise + right.length * POINTS.question + (sat ? POINTS.exam : 0) + (passed ? POINTS.pass : 0);
   let level = 1; while (level < TOP && points >= startOf(level + 1)) level++;

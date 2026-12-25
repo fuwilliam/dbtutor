@@ -1,0 +1,101 @@
+- id: data-tests
+  title: Data tests
+  text: |
+    A data test is a query that looks for bad rows. If it returns none, it passes. By default one row is enough to fail.
+
+    Four come with dbt: `unique`, `not_null`, `accepted_values` and `relationships`. Their inputs go under `arguments:` since version 1.10. The key was called `tests:` before 1.8 and is now `data_tests:`.
+
+    `accepted_values` groups by value, so forty rows with one unknown status count as one failure. `relationships` ignores nulls, so pair it with `not_null` if the key is required.
+
+    You can test sources too, which catches a problem before any model runs.
+  lang: yaml
+  code: |
+    models:
+      - name: fct_payments
+        columns:
+          - name: payment_id
+            data_tests: [unique, not_null]
+          - name: method
+            data_tests:
+              - accepted_values:
+                  arguments: {values: [card, cash]}
+          - name: customer_id
+            data_tests:
+              - relationships:
+                  arguments: {to: ref('dim_customers'), field: customer_id}
+  table:
+    head: [Command, Runs]
+    rows: [["`dbt test --select fct_payments`", All tests on that model], ["`dbt test --select source:shop`", Tests on a source], ["`dbt test --select test_type:data`", Data tests only], ["`dbt test --select test_type:unit`", Unit tests only], ["`--indirect-selection cautious`", Only tests whose models are all selected]]
+  docs: /docs/build/data-tests
+  exercises: [generic-tests]
+  questions: [t01, t02, t10, t11, t13, t14, t15, t24, t25, t28, t30]
+- id: test-config
+  title: Severity and other test settings
+  text: |
+    `severity: warn` reports a problem without stopping anything. `warn_if` and `error_if` set thresholds, and dbt checks `error_if` first.
+
+    `where` limits which rows are tested, which saves money on large tables. `store_failures` saves the failing rows in a table so you can look at them.
+  lang: yaml
+  code: |
+    data_tests:
+      - not_null:
+          config:
+            where: "ordered_at > current_date - 3"
+            warn_if: ">0"
+            error_if: ">50"
+            store_failures: true
+  table:
+    head: [Failing rows, "With `warn_if: >0` and `error_if: >50`"]
+    rows: [["0", Pass], ["1 to 50", Warn], ["51 or more", Fail]]
+  docs: /reference/data-test-configs
+  exercises: [failure-points]
+  questions: [t03, t04, t05, t23]
+  try: {files: {models/staging/_x.yml: "models:\n  - name: stg_products\n    columns:\n      - name: category\n        data_tests:\n          - accepted_values:\n              arguments: {values: [beans]}\n              config: {store_failures: true}\n"}, run: [{cmd: dbt build --select stg_products, out: "See test failures"}]}
+- id: custom-tests
+  title: Writing your own tests
+  text: |
+    A **singular** test is one query in the `tests/` folder about one specific thing. A **generic** test is a query with parameters in `tests/generic/` or `macros/`, which you then apply in YAML like the built-in ones.
+
+    Select the bad rows, not the good ones. And leave out the semicolon at the end: dbt wraps your query in another one.
+  lang: sql
+  code: |
+    -- tests/generic/not_in_future.sql
+    {% test not_in_future(model, column_name) %}
+    select * from {{ model }} where {{ column_name }} > current_timestamp
+    {% endtest %}
+
+    -- tests/paid_orders_have_items.sql
+    select * from {{ ref('fct_orders') }}
+    where order_total > 0 and items = 0
+  docs: /best-practices/writing-custom-generic-tests
+  exercises: [singular-test, custom-generic]
+  questions: [t08, t09, t16, t17, t22, t26]
+  try: {files: {tests/paid_orders_have_items.sql: "select * from {{ ref('fct_orders') }}\nwhere order_total > 0 and items = 0\n"}, run: [{cmd: dbt build --select +fct_orders, out: "PASS paid_orders_have_items"}, {cmd: "dbt ls --select test_type:singular", out: paid_orders_have_items}]}
+- id: unit-tests
+  title: Unit tests
+  text: |
+    A unit test checks a model's logic with rows you make up. You give it inputs and say what should come out. In `dbt build` it runs before the model, so wrong logic never reaches the table.
+
+    Write one for logic that's easy to get wrong: `case` statements, dates, rounding, window functions. There's no point for a plain rename.
+
+    You only list the columns the logic needs. The parent tables must exist, because dbt looks up their column types: in a fresh schema, build them first with `--empty`. To test the incremental branch, override `is_incremental`, and expect only the rows that would be added.
+  lang: yaml
+  code: |
+    unit_tests:
+      - name: large_orders_are_flagged
+        model: order_sizes
+        given:
+          - input: ref('fct_orders')
+            rows:
+              - {order_id: 1, order_total: 100}
+              - {order_id: 2, order_total: 99.99}
+        expect:
+          rows:
+            - {order_id: 1, size: big}
+            - {order_id: 2, size: small}
+  table:
+    head: ["", Data test, Unit test]
+    rows: [[Checks, The real rows, The logic], [Uses, Data in the warehouse, Rows you write], ["Runs in `dbt build`", After the model, Before the model], [Where to run it, Everywhere, "Dev and CI, not production"]]
+  docs: /docs/build/unit-tests
+  exercises: [unit-test]
+  questions: [t06, t07, t12, t18, t19, t20, t21, t27, t29]

@@ -1,11 +1,11 @@
-.trydag { margin-inline: calc(50% - 50vw); }
-.td-graph { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.td-stage { position: relative; height: clamp(320px, 32vw, 520px); min-width: 860px; } .td-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; } .td-stage.live canvas { opacity: 1; }
-.td-stage svg { position: absolute; inset: 0; margin: auto; width: min(90%, 70rem); opacity: 0; } .td-stage.flat svg { opacity: 1; }
-.td-stage path { fill: none; stroke: var(--line-strong); stroke-width: 2; } .td-stage path.on { stroke: var(--ink); stroke-width: 2.5; }
-.td-stage rect { fill: var(--sunk); } .td-stage text { font: 600 13px var(--mono); fill: var(--dim); } .td-stage .on text { fill: #14211d; } .on.source rect { fill: var(--sky); } .on.staging rect { fill: var(--gold); } .on.intermediate rect { fill: var(--pink); } .on.mart rect { fill: var(--coral); }
-.td-bar { max-width: 70rem; margin: 0 auto; padding: 0 var(--gutter); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .8rem 1.5rem; align-items: center; }
-.td-cmd { grid-column: 1 / -1; display: flex; align-items: center; gap: .8rem; padding: .35rem 1.4rem; border-radius: 14px; background: var(--panel); border: 2px solid var(--line-strong); font: 500 clamp(1rem, 1.7vw, 1.3rem) var(--mono); color: var(--dim); } .td-cmd:focus-within { border-color: var(--accent); } .td-cmd span { white-space: nowrap; }
-.td-cmd input { flex: 1; min-width: 0; font: 600 1em var(--mono); padding: .6rem 0; background: none; border: 0; outline: 0; color: var(--ink); }
-.td-said { margin: 0; color: var(--dim); font-variant-numeric: tabular-nums; } .td-ideas { display: flex; flex-wrap: wrap; gap: .45rem; } .td-ideas button { font: 500 13px var(--mono); padding: .4rem .75rem; background: none; border-color: var(--line-strong); } .td-ideas [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
-@media (max-width: 640px) { .td-bar { grid-template-columns: 1fr; } .td-cmd { flex-direction: column; align-items: stretch; gap: 0; padding: .7rem 1rem .2rem; } .td-cmd input { padding: .3rem 0 .5rem; font-size: 1.15rem; } }
+.trydag { margin-top: clamp(2.5rem, 5vw, 4rem); }
+.td-cmd { display: flex; align-items: baseline; gap: .7em; border-bottom: 2px solid var(--ink); font: 500 clamp(1.05rem, 2vw, 1.5rem) var(--mono); color: var(--dim); } .td-cmd:focus-within { border-color: var(--accent); } .td-cmd span { white-space: nowrap; }
+.td-cmd input { flex: 1; min-width: 0; font: 600 1em var(--mono); padding: .5rem 0; background: none; border: 0; border-radius: 0; outline: 0; color: var(--ink); }
+.td-row { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem 2rem; margin: .9rem 0 2.25rem; } .td-row p { flex: none; margin: 0; color: var(--dim); font-variant-numeric: tabular-nums; } .td-row p.warn { flex: 0 1 auto; color: var(--warn); }
+.td-ideas { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; } .td-ideas button { padding: .2rem 0; font: 500 14px var(--mono); color: var(--dim); background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; } .td-ideas button:hover:enabled { background: none; color: var(--ink); } .td-ideas [aria-pressed="true"] { color: var(--ink); border-color: var(--accent); }
+.td-graph { overflow-x: auto; scrollbar-width: none; } .td-graph svg { display: block; width: 100%; min-width: 52rem; height: auto; }
+.td-graph text { font: 600 15px var(--mono); fill: var(--dim); } .td-graph .td-layer { font: 600 15px var(--sans); }
+.td-graph path { fill: none; stroke: var(--line-strong); stroke-width: 1.5; } .td-graph path.on { stroke: var(--ink); stroke-width: 2.5; }
+.td-graph g { cursor: pointer; outline: 0; } .td-graph rect { fill: var(--bg); stroke: var(--line-strong); stroke-width: 1.5; transition: fill .12s; } .td-graph g:hover rect { stroke: var(--ink); } .td-graph g:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
+.td-graph .on text { fill: var(--on-color); } .td-graph .on rect { stroke: none; } .on.source rect { fill: var(--sky); } .on.staging rect { fill: var(--gold); } .on.intermediate rect { fill: var(--pink); } .on.mart rect { fill: var(--coral); }
+@media (max-width: 640px) { .td-cmd { flex-direction: column; gap: 0; align-items: stretch; } .td-cmd input { font-size: 1.15rem; padding: .2rem 0 .5rem; } .td-row { flex-direction: column; } .td-graph { margin-right: calc(-1 * var(--gutter)); } }

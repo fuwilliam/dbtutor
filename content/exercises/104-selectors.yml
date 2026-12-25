@@ -1,6 +1,12 @@
 title: Select exactly what you need
 topic: 1
 brief: "No editing here. Use `dbt ls` with `--resource-type model` to list three sets: **(1)** `fct_orders` and everything downstream, **(2)** `fct_orders` and only its direct parents, **(3)** models upstream of both `daily_revenue` and `dim_customers`."
+learn:
+  text: "`--select` picks what a command works on. `+` adds parents or children on the side where you put it, and a number next to it limits the steps. A space joins two sets. A comma keeps only what both have."
+  code: |
+    dbt ls --select +stg_orders      # and everything upstream
+    dbt ls --select stg_orders+2     # and two levels downstream
+    dbt ls --select tag:a,tag:b      # has both tags
 open: models/marts/fct_orders.sql
 files: {}
 try: [dbt ls --resource-type model, dbt ls --help]

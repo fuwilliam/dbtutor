@@ -1,6 +1,14 @@
 title: Fix a project that won't parse
 topic: 3
 brief: "A teammate's last commit broke the project, and now no dbt command works. Use the error messages to fix the YAML. There is more than one problem, and both tests should survive."
+learn:
+  text: "dbt reads every YAML and Jinja file before it runs anything, so one mistake stops every command. The error names the file and usually a line. Items in a list must line up, and every `ref()` must name a real model."
+  code: |
+    models:
+      - name: dim_products        # this dash...
+        columns:
+          - name: product_id
+      - name: dim_customers       # ...lines up with this one
 open: models/marts/_marts.yml
 files:
   models/marts/_marts.yml: |

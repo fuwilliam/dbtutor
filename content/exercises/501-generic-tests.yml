@@ -1,6 +1,20 @@
 title: Test assumptions with built-in tests
 topic: 5
 brief: "On `fct_orders`, test that `status` is only ever `completed`, `shipped` or `cancelled`, and that every `customer_id` exists in `stg_customers`."
+learn:
+  text: "Data tests go under a column in YAML. dbt has four built in: `unique`, `not_null`, `accepted_values` and `relationships`. The last two take inputs, which go under `arguments`."
+  code: |
+    columns:
+      - name: payment_id
+        data_tests: [unique, not_null]
+      - name: method
+        data_tests:
+          - accepted_values:
+              arguments: {values: [card, cash]}
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('fct_orders'), field: order_id}
 open: models/marts/_marts.yml
 files:
   models/marts/_marts.yml: |

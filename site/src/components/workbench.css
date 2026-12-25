@@ -16,7 +16,7 @@
 
 /* Exercise page: fills the window */
 .wb-full { display: grid; grid-template-columns: 23rem minmax(0, 1fr); height: calc(100dvh - var(--head)); border: 0; border-radius: 0; }
-.wb-side { overflow-y: auto; padding: 1.4rem 1.5rem 2rem; border-right: 1px solid var(--line); display: grid; gap: 1.75rem; align-content: start; }
+.wb-side { overflow-y: auto; padding: 1.4rem 1.5rem 2rem; border-right: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; align-content: start; }
 .wb-checks ul { margin: 0 0 1.1rem; padding: 0; list-style: none; display: grid; gap: .65rem; font-size: .9375rem; line-height: 1.45; } .wb-checks li { display: flex; gap: .7rem; } .wb-checks li .tick { margin-top: .1rem; } .wb-checks li div { min-width: 0; } .wb-checks li pre { margin: .35rem 0 0; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--dim); max-height: 9rem; overflow-y: auto; } .wb-checks > button { width: 100%; }
 .wb-full .wb-main { grid-template: "bar bar" auto "tree edit" minmax(0, 1.15fr) "tree term" minmax(0, 1fr) "err err" auto / 12.5rem minmax(0, 1fr); }
 @container (min-width: 1000px) {
@@ -30,3 +30,4 @@
   .wb-main, .wb-full .wb-main { height: auto !important; grid-template: "bar" auto "edit" 18rem "term" 22rem "err" auto / minmax(0, 1fr); } .wb input, .wb select, .wb-term input { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .wb-boot .bar::after { animation: none; width: 100%; opacity: .5; } }
+.wb-bar button.sure { color: var(--fail); }

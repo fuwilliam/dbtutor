@@ -1,6 +1,16 @@
 title: Choose where config lives
 topic: 1
 brief: "Two changes. Make every `intermediate` model a view by editing `dbt_project.yml`. Then make `daily_revenue` a view from inside its own file, leaving the other marts as tables."
+learn:
+  text: "The materialization decides whether dbt builds a view, a table or nothing. Set it for a folder in `dbt_project.yml`, or for one model at the top of its file. The one in the file wins."
+  code: |
+    # dbt_project.yml
+    models:
+      roastery:
+        staging: {+materialized: table}
+
+    -- top of a model file
+    {{ config(materialized='table') }}
 open: dbt_project.yml
 files: {}
 try: [dbt build, 'sql "select table_name, table_type from information_schema.tables where table_schema = ''main''"']

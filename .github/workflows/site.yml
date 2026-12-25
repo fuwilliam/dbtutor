@@ -21,7 +21,7 @@ jobs:
         with: { path: site/dist }
   content:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { test: [test_exercises.mjs 1/4, test_exercises.mjs 2/4, test_exercises.mjs 3/4, test_exercises.mjs 4/4, test_questions.mjs, test_selectors.mjs] } }
+    strategy: { fail-fast: false, matrix: { test: [test_exercises.mjs 1/4, test_exercises.mjs 2/4, test_exercises.mjs 3/4, test_exercises.mjs 4/4, test_questions.mjs, test_selectors.mjs, test_study.mjs] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

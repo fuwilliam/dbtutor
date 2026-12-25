@@ -149,6 +149,18 @@ def _dig(obj, path):
         if obj is None: return None
     return obj
 
+def _why(out):
+    """The part of dbt's output that explains a failure: from the first error on, without the macro trace."""
+    lines = [re.sub(r"^\d\d:\d\d:\d\d\s?", "", l).rstrip() for l in out.splitlines()]
+    at = next((i for i, l in enumerate(lines) if re.search(r"(Compilation|Database|Runtime|Parsing|Dependency|Binder|Catalog) Error|Failure in |Found a cycle|FAIL \d", l) and "Completed with" not in l), max(0, len(lines) - 8))
+    keep = [l for l in lines[at:] if l.strip() and not re.search(r"^\s*>? ?(in macro|called by) |compiled code at|^\s*File \"|^\s*\^+$", l)]
+    return "\n".join(keep[:14])
+
+def _same(got, want):
+    """Lists from YAML count as equal in any order."""
+    if isinstance(got, list) and isinstance(want, list): return sorted(map(json.dumps, got)) == sorted(map(json.dumps, want))
+    return got == want
+
 def check(specs):
     """Each spec has a label and one kind: ran, cmd, sql, file or node."""
     results, manifest = [], None
@@ -159,11 +171,12 @@ def check(specs):
                 want = s.get("ok", True)
                 hits = [h for h in history if re.search(s["ran"], h["line"]) and (want is None or h["ok"] == want)]
                 ok = any(re.search(s.get("out", ""), h["out"]) for h in hits)
-                if not ok: detail = "Run it in the terminal." if not hits else "It ran, but the output isn't what we need yet."
+                tried = any(re.search(s["ran"], h["line"]) for h in history)
+                if not ok: detail = "It ran, but the output isn't what we need yet." if hits else "You ran it, but it failed. The terminal says why." if tried and want else "You ran it, but it didn't fail." if tried else "Run it in the terminal."
             elif "cmd" in s:
                 good, out = _quiet([*shlex.split(s["cmd"]), "--target-path", CHECK])
                 ok = good == s.get("ok", True) and bool(re.search(s.get("out", ""), out))
-                if not ok: detail = "\n".join(out.strip().splitlines()[-8:])
+                if not ok: detail = _why(out)
             elif "sql" in s:
                 rows = query(s["sql"])[1]
                 ok = rows == s["equals"]
@@ -175,12 +188,14 @@ def check(specs):
             elif "node" in s:
                 if manifest is None:
                     good, out = _quiet(["parse", "--target-path", CHECK])
-                    if not good: raise RuntimeError("\n".join(out.strip().splitlines()[-6:]))
+                    if not good: raise RuntimeError(_why(out))
                     manifest = json.loads(Path(CHECK, "manifest.json").read_text())
                 node = next((v for sec in ("nodes", "sources", "exposures", "unit_tests", "macros") for k, v in manifest[sec].items() if re.fullmatch(s["node"], k)), None)
-                got = _dig(node, s["path"]) if node and "path" in s else node
-                ok = node is not None and ("equals" not in s or got == s["equals"]) and ("includes" not in s or s["includes"] in (got or []))
-                if not ok: detail = "Not found in the project." if node is None else f"Currently: {json.dumps(got)[:120]}"
-        except Exception as e: detail = str(e)[:600]
+                try: got = _dig(node, s["path"]) if node and "path" in s else node
+                except (LookupError, TypeError, AttributeError): got = None
+                ok = node is not None and ("equals" not in s or _same(got, s["equals"])) and ("includes" not in s or s["includes"] in (got or []))
+                if not ok: detail = "Not found in the project." if node is None else "Not set yet." if got is None else f"Currently: {json.dumps(got)[:120]}"
+        except Exception as e: detail = str(e)[:900]
+        if not ok and "miss" in s: detail = f"{s['miss']}\n{detail}"
         results.append({"label": s["label"], "ok": bool(ok), "detail": detail})
     return results

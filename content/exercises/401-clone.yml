@@ -1,6 +1,11 @@
 title: Clone production into dev
 topic: 4
 brief: "Production has already been built in the `prod` schema, and its artifacts are in `prod_state/`. Your dev schema is empty. Fill dev from production without rebuilding any models."
+learn:
+  text: "`dbt clone` copies tables that already exist in one environment into another, without running the models. It learns what exists from the artifacts of the other environment, which you pass with `--state`. The folder must contain a `manifest.json`."
+  code: |
+    dbt clone --help
+    dbt clone --select stg_orders --state path/to/artifacts
 open: models/marts/fct_orders.sql
 files: {}
 setup: [dbt build --target prod, cp -r target prod_state, rm -r target]

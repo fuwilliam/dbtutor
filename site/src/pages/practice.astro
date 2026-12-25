@@ -1,4 +1,4 @@
 ---
-import Base from '../layouts/Base.astro'; import Practice from '../components/Practice'; import { questions } from '../lib/content';
+import Base from '../layouts/Base.astro'; import Practice from '../components/Practice'; import { questions, sectionLinks } from '../lib/content';
 ---
-<Base title="Practice questions" layout="narrow"><h1 class="sr">Practice questions</h1><Practice client:only="preact" bank={questions} /></Base>
+<Base title="Practice questions" layout="narrow"><h1 class="sr">Practice questions</h1><Practice client:only="preact" bank={questions} sections={sectionLinks} base={import.meta.env.BASE_URL.replace(/\/?$/, '/')} /></Base>

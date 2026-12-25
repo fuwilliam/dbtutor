@@ -1,8 +1,8 @@
 ---
 import '@fontsource-variable/archivo/wdth.css'; import '@fontsource-variable/geist-mono'; import '../styles/site.css'; import { ClientRouter } from 'astro:transitions'; import Level from '../components/Level'; import { counts } from '../lib/content';
-const { title, description = 'Exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. dbt Core runs in your browser.', layout = '' } = Astro.props;
+const { title, description = 'Study notes, exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. dbt Core runs in your browser.', layout = '' } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/'), path = Astro.url.pathname, repo = import.meta.env.PUBLIC_REPO;
-const nav = [['learn/', 'Exercises'], ['practice/', 'Practice'], ['exam/', 'Mock exam'], ['cli/', 'Run locally']];
+const nav = [['study/', 'Study'], ['learn/', 'Exercises'], ['practice/', 'Practice'], ['exam/', 'Mock exam'], ['cli/', 'Run locally']];
 ---
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{title === 'dbtutor' ? 'dbtutor' : `${title} | dbtutor`}</title><meta name="description" content={description} /><meta property="og:title" content={title} /><meta property="og:description" content={description} /><link rel="icon" href={`${base}favicon.svg`} /><ClientRouter /></head>

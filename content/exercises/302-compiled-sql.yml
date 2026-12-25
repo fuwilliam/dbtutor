@@ -1,6 +1,15 @@
 title: Debug through compiled SQL
 topic: 3
 brief: "`category_revenue` parses but fails in the warehouse. The Jinja looks fine at a glance, so read the SQL it produces."
+learn:
+  text: "Jinja turns your file into plain SQL, and the warehouse only sees the result. `dbt compile` writes that result to `target/compiled/`. When an error makes no sense in your file, read it there."
+  code: |
+    select * from {{ ref('stg_orders') }}
+    where status = '{{ var("status") }}'
+
+    -- compiles to
+    select * from "roastery"."main"."stg_orders"
+    where status = 'shipped'
 open: models/marts/category_revenue.sql
 files:
   models/marts/category_revenue.sql: |

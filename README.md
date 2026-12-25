@@ -1,10 +1,11 @@
 # dbtutor
 
-Exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. dbt Core 1.11 runs in your browser, with nothing to install and no account.
+Study notes, exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. dbt Core 1.11 runs in your browser, with nothing to install and no account.
 
 **https://fuwilliam.github.io/dbtutor/**
 
-- **Exercises:** 23 small dbt projects, each with a problem to fix, covering the seven official exam topics
+- **Study notes:** a refresher on each exam topic, with examples, common mistakes and questions to check yourself with
+- **Exercises:** 26 small dbt projects, each with a problem to fix, covering the seven official exam topics
 - **Practice:** 228 original questions in all six official formats. Many can be tried on a live project
 - **Mock exam:** 65 questions in 2 hours, with a score for each topic
 - **Progress:** levels, topic medals and trophies, saved in your browser
@@ -28,7 +29,7 @@ cd site && npm ci && npm run dev
 | Folder | What it is |
 |---|---|
 | `project/` | The dbt project every exercise starts from |
-| `content/` | Exercises and questions (YAML) |
+| `content/` | Study notes, exercises and questions (YAML) |
 | `runtime/` | dbt in the browser, plus the content tests |
 | `site/` | Astro and Preact site |
 
@@ -39,6 +40,7 @@ Content is tested on the same dbt that learners use. Every exercise must fail as
 ```sh
 node runtime/test_exercises.mjs 1/2     # shard 1 of 2, so shards can run in parallel
 node runtime/test_questions.mjs
+node runtime/test_study.mjs             # the commands in the study notes
 node runtime/test_selectors.mjs         # the graph on the home page against real dbt ls
 cd site && npx vitest run
 ```

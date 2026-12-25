@@ -1,6 +1,13 @@
 title: Build a mart from staging
 topic: 1
-brief: "Create `product_sales` with one row per product: `product_id`, `product_name`, `units` and `revenue`. Build it from staging models, never from raw tables."
+brief: "Create `product_sales` with one row per product: `product_id`, `product_name`, `units` and `revenue`. Count every order, including cancelled ones. Build it from staging models, never from raw tables."
+learn:
+  text: "A model is one `select` in a `.sql` file, and the file name is the model name. You never write `create table`. Marts read from staging models with `ref()`, which have already renamed and cast the raw columns."
+  code: |
+    select c.city, count(*) as orders
+    from {{ ref('stg_orders') }} o
+    join {{ ref('stg_customers') }} c using (customer_id)
+    group by 1
 open: models/marts/product_sales.sql
 files:
   models/marts/product_sales.sql: |
@@ -14,6 +21,7 @@ checks:
   - label: Units and revenue are right for every product
     sql: "select count(*) from (select p.id, sum(i.quantity) u, round(sum(i.quantity * p.price_cents) / 100.0, 2) r from raw.products p join raw.order_items i on i.product_id = p.id group by 1) x join product_sales s on s.product_id = x.id and s.units = x.u and round(s.revenue, 2) = x.r"
     equals: [[6]]
+    miss: Some products don't match. Count all orders, cancelled ones too, and use quantity times price.
 hints: ["Join stg_order_items to stg_products on product_id.", "revenue is sum(quantity * price)."]
 takeaway: Only staging models should touch sources. Everything downstream uses ref(), so a change to raw data is fixed in one place.
 docs: https://docs.getdbt.com/best-practices/how-we-structure/4-marts

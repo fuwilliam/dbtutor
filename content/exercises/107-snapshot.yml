@@ -1,6 +1,16 @@
 title: Keep history with a snapshot
 topic: 1
 brief: "Order statuses get overwritten at the source. Define a YAML snapshot named `orders_snapshot` on `stg_orders` that tracks changes to `status`. Take a snapshot, run `new_day`, then take another."
+learn:
+  text: "A snapshot keeps old versions of rows that change. It's defined in YAML and runs with `dbt snapshot`. The `check` strategy compares the columns you list. Each version gets a start and end date, and the current one has no end date."
+  code: |
+    snapshots:
+      - name: customers_snapshot
+        relation: ref('stg_customers')
+        config:
+          unique_key: customer_id
+          strategy: check
+          check_cols: [city]
 open: snapshots/orders_snapshot.yml
 files:
   snapshots/orders_snapshot.yml: |

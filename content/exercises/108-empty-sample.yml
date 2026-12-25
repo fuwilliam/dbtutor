@@ -1,6 +1,14 @@
 title: Dry-run with --empty, then --sample
 topic: 1
 brief: "First check that the whole project is valid without processing any rows. Then build it with only the orders from 1 and 2 February, using `--sample`. For that, dbt needs to know the `event_time` of `stg_orders`."
+learn:
+  text: "`--empty` runs all the SQL on zero rows, which proves that columns and types exist. `--sample` reads a time window of real rows, but only from inputs that say which column is their `event_time`."
+  code: |
+    dbt run --empty
+    dbt run --sample="3 days"
+
+    -- in the model that should be sampled
+    {{ config(event_time='viewed_at') }}
 open: models/staging/stg_orders.sql
 files: {}
 try: [dbt run --empty, 'sql "select count(*) from fct_orders"', "dbt run --sample \"{'start': '2026-02-01', 'end': '2026-02-03'}\""]

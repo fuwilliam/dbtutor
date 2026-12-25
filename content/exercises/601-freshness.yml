@@ -1,6 +1,16 @@
 title: Catch a stale source
 topic: 6
 brief: "The `orders` feed stopped months ago and nobody noticed. Add freshness rules to that one table using `loaded_at`: warn after 12 hours, error after 1 day. Then check it."
+learn:
+  text: "Freshness compares the newest row in a source table with the current time. You say which column to look at and how old is too old. `dbt source freshness` runs the check."
+  code: |
+    tables:
+      - name: payments
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 6, period: hour}
+            error_after: {count: 2, period: day}
 open: models/staging/_sources.yml
 files: {}
 try: [dbt source freshness, dbt build]

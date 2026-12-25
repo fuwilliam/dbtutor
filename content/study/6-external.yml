@@ -1,0 +1,74 @@
+- id: sources
+  title: Declaring sources
+  text: |
+    Declare raw tables once in YAML and use `source()` everywhere else. When a table moves, you change one file.
+
+    `name` is what you call the source in dbt. `schema` is where it really is, and defaults to the name. `identifier` does the same for a table with an ugly real name.
+  lang: yaml
+  code: |
+    sources:
+      - name: billing
+        database: raw
+        schema: stripe_v2
+        tables:
+          - name: invoices
+            identifier: inv_final_2
+            columns:
+              - name: id
+                data_tests: [unique, not_null]
+  trap: Declaring a source doesn't load or create anything. The table has to be there already.
+  docs: /docs/build/sources
+  exercises: [source]
+  questions: [e08, e11, e20]
+- id: freshness
+  title: Source freshness
+  text: |
+    `dbt source freshness` compares the newest `loaded_at_field` with the current time and writes the result to `target/sources.json`. `dbt build` doesn't do this, so it needs its own step.
+
+    Past `warn_after` you get a warning. Past `error_after` the command fails, and a job stops there. A table with neither isn't checked. Set `freshness: null` to switch it off for one table.
+
+    Pick the column that says when the row was loaded. An order date can be old while the feed is fine.
+  lang: yaml
+  code: |
+    sources:
+      - name: billing
+        config:
+          loaded_at_field: _loaded_at
+          freshness:
+            warn_after: {count: 6, period: hour}
+            error_after: {count: 24, period: hour}
+        tables:
+          - name: invoices
+          - name: currencies
+            config: {freshness: null}
+  table:
+    head: [File, Written by]
+    rows: [["`manifest.json`", "Any command that parses the project"], ["`run_results.json`", "build, run, test and others that run nodes"], ["`sources.json`", "`dbt source freshness`"], ["`catalog.json`", "`dbt docs generate`"]]
+  trap: "To rebuild only what has new data: run `dbt source freshness`, then `dbt build --select source_status:fresher+` with the previous artifacts as `--state`."
+  docs: /reference/resource-configs/freshness
+  exercises: [freshness]
+  questions: [e01, e02, e03, e04, e09, e10, e12, e15, e16, e17, e19, e21, e23]
+  try: {files: {models/staging/_f.yml: "sources:\n  - name: feed\n    schema: raw\n    tables:\n      - name: orders\n        config:\n          loaded_at_field: loaded_at\n          freshness: {error_after: {count: 1, period: day}}\n"}, run: [{cmd: "dbt source freshness --select source:feed", out: ERROR STALE}, {cmd: ls target, out: sources.json}]}
+- id: exposures
+  title: Exposures
+  text: |
+    An exposure describes something outside dbt that uses your models, such as a dashboard. It shows up at the end of the DAG, so you can see what a change would affect and build everything one dashboard needs.
+
+    It needs a `name`, a `type` and an `owner`. Use `ref()` in `depends_on`, or the link isn't made.
+  lang: yaml
+  code: |
+    exposures:
+      - name: weekly_sales
+        type: dashboard
+        maturity: high
+        url: https://bi.example.com/weekly-sales
+        owner: {name: Sales team, email: sales@example.com}
+        depends_on:
+          - ref('fct_orders')
+  table:
+    head: [Selector, Picks]
+    rows: [["`+exposure:weekly_sales`", Everything the dashboard needs], ["`dim_customers+ --resource-type exposure`", Every exposure a change could reach], ["Types", "dashboard, notebook, analysis, ml, application"]]
+  docs: /docs/build/exposures
+  exercises: [exposure]
+  questions: [e05, e06, e07, e13, e14, e18, e22]
+  try: {files: {models/marts/_e.yml: "exposures:\n  - name: weekly_sales\n    type: dashboard\n    owner: {name: Sales team}\n    depends_on: [ref('fct_orders')]\n"}, run: [{cmd: "dbt ls --select +exposure:weekly_sales --resource-type model", out: fct_orders}, {cmd: "dbt ls --select stg_orders+ --resource-type exposure", out: weekly_sales}]}

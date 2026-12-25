@@ -1,6 +1,14 @@
 title: Extract a macro
 topic: 1
 brief: "Two models convert cents to a price with the same expression. Move it into a macro named `cents_to_price` that takes a column name, and use it in both."
+learn:
+  text: "A macro is a piece of SQL with parameters, kept in `macros/`. You call it inside double curly braces, and it prints text into your query. Pass column names as strings."
+  code: |
+    {% macro full_name(first, last) %}
+      {{ first }} || ' ' || {{ last }}
+    {% endmacro %}
+
+    select {{ full_name('first_name', 'last_name') }} as name
 open: macros/cents_to_price.sql
 files:
   macros/cents_to_price.sql: ""

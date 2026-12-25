@@ -1,0 +1,38 @@
+title: Load a small list as a seed
+topic: 1
+brief: "Sales wants orders per region, but the raw data only has cities. `seeds/regions.csv` maps one to the other. Load it, then build `region_orders` with one row per region: `region` and `orders`. Count every order."
+learn:
+  text: "A seed is a CSV file in `seeds/`. `dbt seed` loads it as a table named after the file, and models read it with `ref()`. `dbt build` loads seeds too."
+  code: |
+    -- seeds/currencies.csv has: code,name
+    select p.payment_id, c.name as currency
+    from {{ ref('stg_payments') }} p
+    join {{ ref('currencies') }} c on c.code = p.currency_code
+open: models/marts/region_orders.sql
+files:
+  seeds/regions.csv: |
+    city,region
+    Lisbon,South
+    Porto,North
+    Braga,North
+    Faro,South
+  models/marts/region_orders.sql: |
+    -- region, orders
+    select 1 as orders
+try: [dbt seed, dbt show --select regions, dbt build --select +region_orders]
+checks:
+  - {label: The seed is part of the project, node: seed.roastery.regions}
+  - {label: region_orders uses the seed, node: model.roastery.region_orders, path: depends_on.nodes, includes: seed.roastery.regions}
+  - {label: It builds, cmd: build --select +region_orders}
+  - {label: The counts are right, sql: "select count(*) from (select case when c.city in ('Porto', 'Braga') then 'North' else 'South' end r, count(*) n from raw.orders o join raw.customers c on c.id = o.customer_id group by 1) x join region_orders t on t.region = x.r and t.orders = x.n", equals: [[2]]}
+hints: ["You read a seed with ref('regions'), like a model.", "The city is in stg_customers, the orders are in stg_orders.", "Join orders to customers, then customers to regions, and group by region."]
+takeaway: Seeds are for short lists that people edit by hand and that belong in version control. Real data should come in through a loading tool.
+docs: https://docs.getdbt.com/docs/build/seeds
+solution:
+  files:
+    models/marts/region_orders.sql: |
+      select r.region, count(*) as orders
+      from {{ ref('stg_orders') }} o
+      join {{ ref('stg_customers') }} c using (customer_id)
+      join {{ ref('regions') }} r using (city)
+      group by 1

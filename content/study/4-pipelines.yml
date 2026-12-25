@@ -1,0 +1,70 @@
+- id: failures
+  title: What happens when something fails
+  text: |
+    `dbt build` runs a node, then its tests, then its children. If a model or an `error` test fails, everything downstream is skipped. Unrelated branches carry on.
+
+    A test runs after its model is built. So when a test on `fct_orders` fails, the bad table is already there. Only its children are protected. To stop bad data earlier, test further upstream.
+
+    With `dbt run` followed by `dbt test`, all models are built before any test runs, so bad data is in the marts before you hear about it.
+  lang: yaml
+  code: |
+    models:
+      - name: stg_payments
+        columns:
+          - name: payment_id
+            data_tests: [unique, not_null]     # stops everything downstream
+          - name: method
+            data_tests:
+              - accepted_values:
+                  arguments: {values: [card, cash]}
+                  config: {severity: warn}     # tells you, blocks nothing
+  table:
+    head: [What fails, Its children, Other branches]
+    rows: [[A model, Skipped, Continue], [A test with severity error, Skipped, Continue], [A test with severity warn, Built, Continue], [A unit test, "Skipped, and so is the model itself", Continue]]
+  trap: "In a job with several commands, a failed command stops the ones after it. Put `dbt source freshness` first if stale data should stop the build."
+  docs: /reference/commands/build
+  exercises: [failure-points]
+  questions: [p01, p07, p09, p10, p17, p18, p20, p21, p22, p23]
+- id: clone
+  title: dbt clone
+  text: |
+    `dbt clone` copies existing tables from one environment to another, using production's artifacts to know what exists. No model SQL is run.
+
+    On Snowflake, BigQuery and Databricks it makes zero-copy clones: real tables you can change without touching production, at almost no cost. Elsewhere it makes views that point at production.
+
+    The best use is testing incremental models in CI. In an empty schema they'd always run as a full refresh. Clone the production table first and they run incrementally, as they will in production.
+  lang: sh
+  code: |
+    # In CI: clone the changed incremental models that already exist, then build
+    dbt clone --select state:modified+,config.materialized:incremental,state:old --state prod/
+    dbt build --select state:modified+ --defer --state prod/
+  table:
+    head: ["", "`dbt clone`", "`--defer`"]
+    rows: [[Creates something in your schema, "Yes, a clone or a view", "No, it only changes where refs point"], [Works outside dbt, "Yes, for example in a BI tool", "No"], [Needs `--state`, "Yes", "Yes"]]
+  trap: Existing objects are left alone. Add `--full-refresh` to replace old clones.
+  docs: /reference/commands/clone
+  exercises: [clone]
+  questions: [p02, p03, p04, p05, p13, p14, p15, p16]
+- id: speed
+  title: Threads and slow runs
+  text: |
+    `threads` is how many nodes dbt works on at once. More threads only help when there are nodes that don't depend on each other.
+
+    A run can't be faster than its longest chain of dependent models. So look at that chain first. Making a slow model outside it faster changes nothing.
+
+    To shorten the chain, make the slowest model incremental, or split it so that parts can run side by side.
+  lang: yaml
+  code: |
+    # profiles.yml
+    my_project:
+      target: prod
+      outputs:
+        prod:
+          type: postgres
+          threads: 8
+  table:
+    head: [Example, "Time with 4 threads"]
+    rows: [["a (10 min) feeds b (15 min), and c (20 min) stands alone", "25 minutes: a then b"], [The same after c is twice as fast, Still 25 minutes], [The same after b is 5 minutes faster, 20 minutes]]
+  docs: /docs/running-a-dbt-project/using-threads
+  exercises: []
+  questions: [p06, p08, p11, p12, p19]

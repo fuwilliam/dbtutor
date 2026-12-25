@@ -1,7 +1,7 @@
 ---
-import Base from '../../layouts/Base.astro'; import Exercise from '../../components/Exercise'; import { exercises } from '../../lib/content';
+import Base from '../../layouts/Base.astro'; import Exercise from '../../components/Exercise'; import { exercises, study } from '../../lib/content';
 const link = (e?: (typeof exercises)[number]) => e && { id: e.id, title: e.title };
 export const getStaticPaths = () => exercises.map((e, i) => ({ params: { id: e.id }, props: { i } }));
-const { i } = Astro.props, e = exercises[i], base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const { i } = Astro.props, e = exercises[i] , notes = study.find((s) => s.exercises.includes(e.id)), base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
-<Base title={e.title} description={e.brief.replace(/[`*]/g, '')} layout="full"><Exercise client:load e={e} n={i + 1} total={exercises.length} prev={link(exercises[i - 1])} next={link(exercises[i + 1])} base={base} /></Base>
+<Base title={e.title} description={e.brief.replace(/[`*]/g, '')} layout="full"><Exercise client:load e={e} n={i + 1} total={exercises.length} prev={link(exercises[i - 1])} next={link(exercises[i + 1])} base={base} notes={notes && { title: notes.title, href: `${base}study/${notes.topic}/#${notes.id}` }} /></Base>

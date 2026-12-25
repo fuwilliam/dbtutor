@@ -1,0 +1,45 @@
+title: Add a new raw table
+topic: 6
+brief: "A new table, `raw.suppliers`, has been loaded with `id`, `name` and `country`. Declare it in the `shop` source. Then build a staging model `stg_suppliers` on top of it, with the columns `supplier_id`, `supplier_name` and `country`."
+learn:
+  text: "Raw tables are declared in a `sources` YAML file. After that, `source()` with the source name and the table name points at them. Staging models are the only place that uses it, and they give the columns clear names."
+  code: |
+    sources:
+      - name: shop
+        schema: raw
+        tables:
+          - name: refunds
+
+    -- models/staging/stg_refunds.sql
+    select id as refund_id, amount
+    from {{ source('shop', 'refunds') }}
+open: models/staging/_sources.yml
+files:
+  models/staging/stg_suppliers.sql: |
+    -- supplier_id, supplier_name, country
+    select 1 as supplier_id
+setup: ["sql \"create table raw.suppliers as select * from (values (1, 'Alta Farm', 'Brazil'), (2, 'Kaffa Union', 'Ethiopia'), (3, 'Huila Growers', 'Colombia')) t(id, name, country)\""]
+try: ['sql "select * from raw.suppliers"', dbt run --select stg_suppliers, 'dbt ls --select source:shop.suppliers+']
+checks:
+  - {label: suppliers is declared in the shop source, node: source.roastery.shop.suppliers}
+  - {label: stg_suppliers reads from the source, node: model.roastery.stg_suppliers, path: depends_on.nodes, includes: source.roastery.shop.suppliers}
+  - {label: It runs, cmd: run --select stg_suppliers}
+  - {label: The columns have the new names, sql: "select supplier_id, supplier_name, country from stg_suppliers order by 1 limit 1", equals: [[1, Alta Farm, Brazil]]}
+hints: ["Add another item to the list of tables, next to orders.", "In the model, select from {{ source('shop', 'suppliers') }}.", "Rename with as: id as supplier_id."]
+takeaway: Declaring a source loads nothing. It gives the raw table a name in dbt, so lineage starts there and you can test it and check how fresh it is.
+docs: https://docs.getdbt.com/docs/build/sources
+solution:
+  files:
+    models/staging/_sources.yml: |
+      sources:
+        - name: shop
+          schema: raw
+          tables:
+            - name: customers
+            - name: products
+            - name: orders
+            - name: order_items
+            - name: suppliers
+    models/staging/stg_suppliers.sql: |
+      select id as supplier_id, name as supplier_name, country
+      from {{ source('shop', 'suppliers') }}

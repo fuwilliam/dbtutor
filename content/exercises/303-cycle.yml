@@ -1,6 +1,15 @@
 title: Break a dependency cycle
 topic: 3
 brief: "Someone wanted order totals to skip cancelled orders, and now dbt reports a cycle. Remove the cycle but keep the filter."
+learn:
+  text: "Models can't depend on each other in a loop, because dbt couldn't decide which to build first. A cycle usually means a model reads from something downstream of it. Look for the same column further upstream."
+  code: |
+    -- int_payments feeds fct_payments, so it can't read from it.
+    -- The method column is already in staging:
+    select p.order_id, sum(p.amount) as paid
+    from {{ ref('stg_payments') }} p
+    where p.method != 'voucher'
+    group by 1
 open: models/intermediate/int_order_totals.sql
 files:
   models/intermediate/int_order_totals.sql: |
@@ -15,7 +24,7 @@ checks:
   - {label: The project builds, cmd: build}
   - {label: Totals use stg_orders, node: model.roastery.int_order_totals, path: depends_on.nodes, includes: model.roastery.stg_orders}
   - {label: Cancelled orders are gone, sql: "select count(*) from fct_orders where status = 'cancelled'", equals: [[0]]}
-hints: ["The error names the models in the loop.", "status already exists further upstream."]
+hints: ["The error names the models in the loop. dbt parse won't show it, but dbt ls and dbt build will.", "status already exists further upstream."]
 takeaway: The D and A in DAG mean directed and acyclic. Fix a cycle by getting the column from further upstream, not by hard-coding a table name.
 docs: https://docs.getdbt.com/reference/dbt-jinja-functions/ref
 solution:

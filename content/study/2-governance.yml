@@ -1,0 +1,83 @@
+- id: contracts
+  title: Contracts and constraints
+  text: |
+    A contract is a promise about a model's shape. With `contract: {enforced: true}`, dbt compares the column names and types your SQL returns with the YAML before it builds the table. If they differ, the model fails and the old table stays.
+
+    You have to list every column with its `data_type`. The order doesn't matter. An incremental model with a contract needs `on_schema_change` set to `append_new_columns` or `fail`.
+
+    Constraints are extra rules inside the contract. The warehouse applies them as data is written, and it doesn't always enforce them: on Snowflake and BigQuery, `unique` and `primary_key` are only information. Keep your data tests.
+  lang: yaml
+  code: |
+    models:
+      - name: dim_products
+        config:
+          contract: {enforced: true}
+        columns:
+          - name: product_id
+            data_type: bigint
+            constraints: [{type: not_null}]
+          - name: product_name
+            data_type: varchar
+  table:
+    head: ["", Contract, Constraint, Data test]
+    rows: [[Checks, Column names and types, Rows as they are written, Rows after the build], [Checked by, "dbt, before building", The warehouse, "dbt, with a query"], [If it fails, Nothing is built, The build fails, "The table is there, children are skipped"]]
+  trap: Removing a column or changing its type breaks a contract for others. Adding one doesn't.
+  docs: /docs/mesh/govern/model-contracts
+  exercises: [contract]
+  questions: [g01, g02, g03, g04, g10, g11, g12, g13, g14, g15, g24, g26]
+  try: {files: {models/marts/_c.yml: "models:\n  - name: dim_customers\n    config: {contract: {enforced: true}}\n    columns:\n      - {name: customer_id, data_type: bigint}\n      - {name: customer_name, data_type: varchar}\n"}, run: [{cmd: dbt run --select +dim_customers, out: "missing in contract"}]}
+- id: versions
+  title: Model versions
+  text: |
+    When you must break a model that others rely on, publish a second version next to the old one and give people time to move.
+
+    `ref('dim_products')` goes to `latest_version`. `ref('dim_products', v=1)` stays on version 1. If you don't set `latest_version`, dbt uses the highest number. Each version is its own table, called `dim_products_v2` by default.
+
+    A `deprecation_date` only produces warnings. dbt keeps building the model until you delete it.
+
+    A safe order: add version 2 while 1 is still the latest, let people test it, make 2 the latest, set a deprecation date on 1, then remove 1.
+  lang: yaml
+  code: |
+    models:
+      - name: dim_products
+        latest_version: 1
+        columns:
+          - {name: product_id, data_type: bigint}
+          - {name: country, data_type: varchar}
+        versions:
+          - v: 1
+            deprecation_date: 2027-01-31
+          - v: 2
+            columns:
+              - include: all
+                exclude: [country]
+  table:
+    head: [Write, Get]
+    rows: [["`ref('dim_products')`", The latest version], ["`ref('dim_products', v=2)`", Always version 2], ["`version:latest`", Selects the latest version of each model], ["`defined_in: dim_products`", Lets a version use a file with another name]]
+  docs: /docs/mesh/govern/model-versions
+  exercises: [versions]
+  questions: [g05, g06, g07, g08, g16, g17, g18, g20, g21, g25]
+- id: access
+  title: Groups and access
+  text: |
+    A group is a set of models with an owner. Access says who may ref a model.
+
+    The default is `protected`: anything in the same project can use it. Make a model `private` when only its own group should, and `public` when other projects may depend on it. A public model should usually have a contract too.
+
+    Access controls `ref()` in dbt. It doesn't control who can query the table: that's what `grants` are for.
+  lang: yaml
+  code: |
+    groups:
+      - name: finance
+        owner: {name: Finance team, email: finance@example.com}
+
+    models:
+      - name: int_margin
+        config: {group: finance, access: private}
+  table:
+    head: [Access, Who can ref it]
+    rows: [["`private`", The same group], ["`protected`", "The same project (default)"], ["`public`", "Any project"]]
+  docs: /reference/resource-configs/access
+  exercises: []
+  questions: [g09, g19, g22, g23]
+  try: {files: {models/marts/int_margin.sql: "select 1 as id\n", models/marts/snoop.sql: "select * from {{ ref('int_margin') }}\n", models/_g.yml: "groups:\n  - name: finance\n    owner: {name: Finance team}\nmodels:\n  - name: int_margin\n    config: {group: finance, access: private}\n"}, run: [{cmd: dbt parse, out: "(?i)access.*private|private"}]}

@@ -1,0 +1,44 @@
+title: Catch double counting
+topic: 5
+brief: "Finance says `daily_revenue` is too high, but every test passes. Write a singular test, `tests/revenue_matches_orders.sql`, that compares its total with the total of orders in `fct_orders` that aren't cancelled. Watch it fail, then fix the model."
+learn:
+  text: "A singular test is a query in the `tests/` folder. If it returns rows, it fails. Use one for a rule about specific models, such as two totals that must match."
+  code: |
+    -- tests/no_orders_before_signup.sql
+    select o.order_id
+    from {{ ref('fct_orders') }} o
+    join {{ ref('stg_customers') }} c using (customer_id)
+    where o.ordered_at < c.created_at
+open: tests/revenue_matches_orders.sql
+files:
+  tests/revenue_matches_orders.sql: |
+    -- return a row only if the two totals differ
+  models/marts/daily_revenue.sql: |
+    select cast(o.ordered_at as date) as order_date, count(distinct o.order_id) as orders, sum(o.order_total) as revenue
+    from {{ ref('fct_orders') }} o
+    join {{ ref('stg_order_items') }} i using (order_id)
+    where o.status != 'cancelled'
+    group by 1
+try: [dbt build --select +daily_revenue, 'sql "select sum(revenue) from daily_revenue"', "sql \"select sum(order_total) from fct_orders where status != 'cancelled'\""]
+checks:
+  - {label: The test exists, node: test.roastery.revenue_matches_orders}
+  - {label: It compares the two models, file: tests/revenue_matches_orders.sql, has: "(?s)(daily_revenue.*fct_orders|fct_orders.*daily_revenue)"}
+  - {label: You saw it fail first, ran: '^dbt (test|build)', ok: false, out: 'FAIL 1 revenue_matches_orders'}
+  - {label: It passes now, cmd: build --select +daily_revenue, out: 'PASS revenue_matches_orders'}
+  - {label: Revenue is right, sql: "select round((select sum(revenue) from daily_revenue) - (select sum(order_total) from fct_orders where status != 'cancelled'), 2) = 0", equals: [[true]]}
+hints: ["Put each total in its own CTE, then select from both where they differ.", "where abs(a.total - b.total) > 0.01", "An order with three items appears three times after the join. Does the model need stg_order_items at all?"]
+takeaway: Joining to a table with several rows per key repeats the values you add up. unique and not_null can't see it, but comparing totals before and after a join can.
+docs: https://docs.getdbt.com/docs/build/data-tests
+solution:
+  files:
+    tests/revenue_matches_orders.sql: |
+      with report as (select sum(revenue) as total from {{ ref('daily_revenue') }}),
+      orders as (select sum(order_total) as total from {{ ref('fct_orders') }} where status != 'cancelled')
+      select * from report, orders where abs(report.total - orders.total) > 0.01
+  commands: [dbt build --select +daily_revenue]
+  then:
+    models/marts/daily_revenue.sql: |
+      select cast(ordered_at as date) as order_date, count(*) as orders, sum(order_total) as revenue
+      from {{ ref('fct_orders') }}
+      where status != 'cancelled'
+      group by 1

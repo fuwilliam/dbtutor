@@ -1,6 +1,16 @@
 title: Write your own generic test
 topic: 5
 brief: "Write a reusable test named `is_positive` in `tests/generic/` that fails on values of zero or less. Apply it to `price` in `stg_products` and `quantity` in `stg_order_items`."
+learn:
+  text: "A generic test is a query with parameters, inside a `test` block. dbt passes in the model and the column. Select the rows that are wrong: no rows means the test passes. Then use its name in YAML like a built-in test."
+  code: |
+    {% test not_in_future(model, column_name) %}
+    select * from {{ model }}
+    where {{ column_name }} > current_timestamp
+    {% endtest %}
+
+    # in YAML
+    data_tests: [not_in_future]
 open: tests/generic/is_positive.sql
 files:
   tests/generic/is_positive.sql: ""

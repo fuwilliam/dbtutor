@@ -1,0 +1,100 @@
+- id: errors
+  title: Which kind of error is it?
+  text: |
+    dbt works in stages, and the stage tells you where to look. First it reads the project, then it parses Jinja and YAML, then it links the DAG, then it sends SQL to the warehouse.
+
+    dbt Core 1.x doesn't check your SQL. A missing column or a misplaced comma only shows up when the warehouse runs it.
+
+    In a long log, start at the first error. Skipped nodes are a result of it, so they need no fix of their own.
+  lang: sh
+  code: |
+    dbt debug      # is the setup right?
+    dbt parse      # is the project valid?
+    dbt compile    # what SQL does it make?
+    dbt build --select my_model
+  table:
+    head: [Category, Usual cause, Where to look]
+    rows: [[Runtime Error, No project file or a bad profile, "`dbt_project.yml`, `profiles.yml`"], [Compilation Error, "Bad Jinja, broken YAML, a ref to nothing", The file it names], [Dependency Error, Models that ref each other, The models in the loop], [Database Error, "Wrong column, type or SQL", "`target/run/`"]]
+  trap: "The docs call a cycle a Dependency Error. In the terminal you'll see `Found a cycle` instead, and `dbt parse` alone doesn't catch it."
+  docs: /guides/debug-errors
+  exercises: [cycle]
+  questions: [d11, d12, d14, d16, d18]
+  try: {files: {models/a.sql: "select * from {{ ref('b') }}\n", models/b.sql: "select * from {{ ref('a') }}\n"}, run: [{cmd: dbt parse, out: "(?s)^(?!.*Found a cycle)"}, {cmd: dbt build, out: Found a cycle}]}
+- id: yaml
+  title: YAML and names
+  text: |
+    Most YAML errors are indentation. The error gives a line, and the mistake is often on the line above it.
+
+    The other common cause is a name that doesn't match. If a `ref()` names a missing model, dbt stops. If a properties file names a missing model, dbt only warns, and the tests you wrote there never run.
+  lang: yaml
+  code: |
+    models:
+      - name: fct_orders        # must match the file name
+        columns:
+          - name: order_id
+            data_tests:         # indented under the column
+              - unique
+              - not_null
+  trap: "A `--select` that matches nothing is a warning, and the command still succeeds. Read the log."
+  docs: /reference/model-properties
+  exercises: [yaml-error]
+  questions: [d03, d05, d17, d25]
+  try: {files: {models/marts/_t.yml: "models:\n  - name: fct_order\n    columns:\n      - name: order_id\n        data_tests: [unique]\n"}, run: [{cmd: dbt parse, out: "fct_order"}, {cmd: dbt ls --select fct_order, out: "(?i)does not match|no nodes"}]}
+- id: compiled
+  title: Compiled SQL and Jinja
+  text: |
+    Jinja runs first and produces text. The warehouse only sees that text. When the SQL error doesn't match your file, read the result.
+
+    `target/compiled/` has your `select` with the Jinja filled in. Paste it into your SQL client to test it. `target/run/` has the full statement dbt sent, with the `create table` around it.
+
+    Two mistakes cause most trouble. Text values need their own quotes, because Jinja prints them bare. And a loop that adds commas must leave out the last one.
+  lang: sql
+  code: |
+    {% set categories = ['beans', 'gear'] %}
+    select order_id
+    {% for c in categories %}
+      , sum(case when category = '{{ c }}' then price end) as {{ c }}_revenue
+    {% endfor %}
+    from {{ ref('order_lines') }}
+    group by 1
+  table:
+    head: [Jinja, Does]
+    rows: [["`{{ ... }}`", Prints a value], ["`{% ... %}`", "Runs logic: if, for, set, macro"], ["`{# ... #}`", "A comment, never sent to the warehouse"], ["`{{ log('hi', info=True) }}`", Prints to your terminal], ["`{% if execute %}`", "Skips code while dbt is only parsing"], ["`run_query(sql)`", "Runs a query, returns nothing while parsing"]]
+  docs: /docs/build/jinja-macros
+  exercises: [compiled-sql, macro]
+  questions: [d01, d02, d13, d20, d21, d26]
+  try: {run: [{cmd: dbt compile --select daily_revenue, out: "fct_orders"}, {cmd: cat target/compiled/roastery/models/marts/daily_revenue.sql, out: '"main"\."fct_orders"'}]}
+- id: flags
+  title: Flags that help
+  text: |
+    A flag can be set on the command line, as an environment variable, or under `flags:` in `dbt_project.yml`. The command line wins, then the environment.
+
+    By default dbt keeps building every branch that isn't affected by a failure. `--fail-fast` stops at the first one.
+  lang: sh
+  code: |
+    dbt --debug run --select fct_orders
+    dbt build --fail-fast
+    dbt --warn-error-options '{"error": ["NoNodesForSelectionCriteria"]}' build
+  table:
+    head: [Flag, Does]
+    rows: [["`--debug`", "Prints detailed logs, SQL included"], ["`--fail-fast`", Stops at the first failure], ["`--warn-error`", Turns every warning into an error], ["`--warn-error-options`", Turns chosen warnings into errors], ["`--no-partial-parse`", Reads the whole project again], ["`--full-refresh`", Rebuilds incremental models and seeds]]
+  docs: /reference/global-configs/about-global-configs
+  exercises: []
+  questions: [d04, d06, d07, d09, d10, d15, d19, d23, d24, d27]
+- id: fixing
+  title: Fixing something in production
+  text: |
+    Reproduce it in dev first. Find the first model where the data goes wrong by checking its parents one at a time, fix it there, and add a test that would have caught it. Then build the model and everything downstream before you merge.
+
+    Deleting a model's file doesn't drop its table. dbt forgets about it and the old table stays until someone removes it.
+  lang: sql
+  code: |
+    -- Which step introduced the duplicates? Run this on each parent in turn.
+    select order_id, count(*)
+    from {{ ref('fct_orders') }}
+    group by 1
+    having count(*) > 1
+  trap: Test a fix with `dbt build --select stg_orders+`, so everything that reads the model is checked too.
+  docs: /guides/debug-errors
+  exercises: [compiled-sql]
+  questions: [d08, d22, d28, d29]

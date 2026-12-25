@@ -1,6 +1,16 @@
 title: Ship a breaking change safely
 topic: 2
 brief: "You want to drop `items` from `fct_orders` without breaking anyone. Publish version 2 without that column in `fct_orders_v2.sql`, make it the latest, and give version 1 a `deprecation_date`."
+learn:
+  text: "Versions let two shapes of a model exist side by side. List them under `versions`. `latest_version` is what a plain `ref()` uses. By default version 2 lives in `name_v2.sql`, and `defined_in` points a version at another file."
+  code: |
+    models:
+      - name: dim_products
+        latest_version: 1
+        versions:
+          - v: 1
+            defined_in: dim_products
+          - v: 2
 open: models/marts/_marts.yml
 files:
   models/marts/_marts.yml: |

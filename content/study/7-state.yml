@@ -1,0 +1,62 @@
+- id: state
+  title: Selecting by state
+  text: |
+    dbt can compare your project with an earlier `manifest.json`, usually production's, and select only what changed. You pass the folder with `--state`.
+
+    `state:modified` covers new nodes and changes to SQL, config, contracts and macros the model uses. It ignores tags and meta. It selects the changed model only, so add `+` to include what's downstream.
+
+    Never point `--state` at the current `target/` folder. dbt writes to it as it runs, so you'd compare the project with itself.
+  lang: sh
+  code: |
+    dbt ls --select state:modified+ --state prod/
+    dbt ls --select state:modified.body --state prod/
+    dbt build --select state:new --state prod/
+  table:
+    head: [Selector, Picks]
+    rows: [["`state:modified`", New and changed nodes], ["`state:new`", Nodes that aren't in the old manifest], ["`state:old`", Nodes that are in the old manifest], ["`state:unmodified`", Existing nodes with no changes], ["`state:modified.body`", Only changes to the SQL], ["`state:modified.configs`", Only changes to config], ["`state:modified.macros`", Changes that come from a macro]]
+  trap: For seeds over 1 MB, dbt compares the file path and not the contents, so an edit goes unnoticed.
+  docs: /reference/node-selection/state-selection
+  exercises: [slim-ci]
+  questions: [s01, s06, s09, s10, s11, s12, s15, s17, s18, s19, s23, s26]
+  try: {setup: [dbt parse, cp -r target prod_state], files_after: {models/marts/fct_orders.sql: "select o.order_id, o.customer_id, o.status, o.ordered_at, t.items, t.order_total, 1 as extra\nfrom {{ ref('stg_orders') }} o\njoin {{ ref('int_order_totals') }} t using (order_id)\n"}, run: [{cmd: "dbt ls --resource-type model --select state:modified --state prod_state", out: "(?s)^(?!.*dim_customers).*fct_orders"}, {cmd: "dbt ls --resource-type model --select state:modified+ --state prod_state", out: dim_customers}]}
+- id: defer
+  title: Defer and slim CI
+  text: |
+    `--defer` changes where `ref()` points. If a parent isn't selected and doesn't exist in your schema, dbt reads production's copy instead.
+
+    That makes slim CI possible: build the changed models and their children, and read everything else from production. You need both flags. `--state` says what to compare with, `--defer` says to borrow the missing parents.
+
+    If your schema has an old copy of the parent, dbt uses that one. Add `--favor-state` to prefer production.
+  lang: sh
+  code: |
+    # The job for a pull request
+    dbt build --select state:modified+ --defer --state prod/
+
+    # Compare with one manifest, borrow parents from another
+    dbt build --select state:modified+ --state main/ --defer --defer-state prod/
+  table:
+    head: [The parent is, dbt reads it from]
+    rows: [[Selected in this run, Your schema], ["Not selected, exists in your schema", Your schema], ["Not selected, missing from your schema", Production], ["Not selected, with `--favor-state`", Production]]
+  docs: /reference/node-selection/defer
+  exercises: [slim-ci, clone]
+  questions: [s02, s03, s07, s08, s16, s24, s25]
+- id: retry
+  title: Retry and result selectors
+  text: |
+    `dbt retry` runs the last command again from where it failed, with the same selection and target. It reads `target/run_results.json` and takes the nodes that failed or were skipped. After a successful run there's nothing to do.
+
+    If the run died before any node started, for example because the warehouse was down, there's nothing recorded to retry. Run the original command again.
+
+    The `result:` selectors do something similar with saved artifacts from another run. They need both `manifest.json` and `run_results.json` in the state folder.
+  lang: sh
+  code: |
+    dbt retry
+    dbt build --select result:error+ --state last_run/
+    dbt build --select 1+result:fail+ --state last_run/
+  table:
+    head: ["", "`dbt retry`", "`result:error+`"]
+    rows: [[Which run, The last one here, Any run you saved], [Picks, Failed and skipped nodes, Failed nodes and everything downstream], [You can change the selection, "No", "Yes"]]
+  trap: "`result:error` is a node that broke. `result:fail` is a test that found bad rows."
+  docs: /reference/commands/retry
+  exercises: [retry]
+  questions: [s04, s05, s13, s14, s20, s21, s22, s27]

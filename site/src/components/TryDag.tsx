@@ -1,29 +1,24 @@
-import { useEffect, useRef, useState } from 'preact/hooks'; import { dag } from '../lib/dag'; import { select } from '../lib/select'; import './trydag.css';
-const W = 168, H = 34, at = (n: { layer: number; row: number }) => [2 + n.layer * 203, 4 + n.row * 60] as const;
+import { useState } from 'preact/hooks'; import { dag } from '../lib/dag'; import { select } from '../lib/select'; import './trydag.css';
+const W = 184, H = 44, STEP = 254, ROW = 66, TOP = 40, R = 10, VW = 4 * STEP + W, VH = TOP + 3 * ROW + H + 2;
+const pos = new Map(dag.nodes.map((n) => [n.name, [n.layer * STEP, TOP + n.row * ROW] as const])), LAYERS = ['Sources', 'Staging', 'Intermediate', 'Marts'], KIND = ['source', 'staging', 'intermediate', 'mart', 'mart'];
 const ideas = ['+fct_orders', 'fct_orders+', '1+fct_orders', '+daily_revenue,+dim_customers', '@stg_orders'];
-const pos = new Map(dag.nodes.map((n) => [n.name, at(n)])), LAYER = ['source', 'staging', 'intermediate', 'mart', 'mart'];
+/** Straight out, one turn just before the child, straight in. Lines into the same child share their last stretch. */
+function route(a: string, b: string) {
+  const [x1, y] = pos.get(a)!, [x2, z] = pos.get(b)!, from = y + H / 2, to = z + H / 2, d = Math.sign(to - from), turn = x2 - (x2 - x1 > STEP ? 20 : 46); // lines that skip a layer turn later, so they never run along another one
+  return d ? `M${x1 + W} ${from}H${turn - R}q${R} 0 ${R} ${d * R}V${to - d * R}q0 ${d * R} ${R} ${d * R}H${x2}` : `M${x1 + W} ${from}H${x2}`;
+}
 export default function TryDag() {
-  const [text, setText] = useState('+fct_orders'), [state, setState] = useState<'wait' | 'live' | 'flat'>('wait'), canvas = useRef<HTMLCanvasElement>(null), scene = useRef<{ select: (n: Set<string>) => void; stop: () => void }>(undefined);
-  let hit = new Set<string>(), error = '';
+  const [text, setText] = useState('+fct_orders'); let hit = new Set<string>(), error = '';
   try { hit = new Set(text.trim() ? select(dag, text) : []); } catch (e) { error = (e as Error).message; }
-  const now = useRef(hit); now.current = hit;
-  useEffect(() => {
-    let gone = false;
-    import('./scene').then((m) => m.makeScene(canvas.current!, (name) => setText(name.includes('.') ? `source:${name}+` : `+${name}`))).then((s) => { if (gone) return s.stop(); scene.current = s; s.select(now.current); setState('live'); }).catch(() => { if (!gone) setState('flat'); }); // no WebGL: the flat drawing stays
-    return () => { gone = true; scene.current?.stop(); };
-  }, []);
-  useEffect(() => scene.current?.select(hit), [[...hit].join()]);
+  const on = ([a, b]: readonly string[]) => hit.has(a) && hit.has(b), pick = (name: string) => setText(name.includes('.') ? `source:${name}+` : `+${name}`);
   return <section class="trydag" aria-label="Try a dbt selector">
-    <div class="td-graph" tabIndex={0} role="group" aria-label="Project graph"><div class={`td-stage ${state}`}>
-      <canvas ref={canvas} aria-hidden="true" />
-      <svg viewBox="0 0 984 222" role="img" aria-label={`Selected: ${[...hit].join(', ') || 'nothing'}`}>
-        {dag.edges.map(([a, b]) => { const [x1, y1] = pos.get(a)!, [x2, y2] = pos.get(b)!, s = x1 + W, m = (s + x2) / 2; return <path key={a + b} class={hit.has(a) && hit.has(b) ? 'on' : ''} d={`M${s} ${y1 + H / 2}C${m} ${y1 + H / 2} ${m} ${y2 + H / 2} ${x2} ${y2 + H / 2}`} />; })}
-        {dag.nodes.map((n) => { const [x, y] = pos.get(n.name)!; return <g key={n.name} class={`${LAYER[n.layer]} ${hit.has(n.name) ? 'on' : ''}`}><rect x={x} y={y} width={W} height={H} rx="9" /><text x={x + W / 2} y={y + 21.5} text-anchor="middle">{n.name}</text></g>; })}
-      </svg></div></div>
-    <div class="td-bar">
-      <label class="td-cmd"><span>dbt ls --select</span><input id="selector" value={text} spellcheck={false} autocapitalize="off" autocomplete="off" aria-label="Selector" onInput={(e) => setText(e.currentTarget.value)} /></label>
-      <div class="td-ideas">{ideas.map((i) => <button key={i} aria-pressed={i === text} onClick={() => setText(i)}>{i}</button>)}</div>
-      <p class={`td-said ${error ? 'warn' : ''}`} aria-live="polite">{error || `${hit.size} of ${dag.nodes.length} selected`}</p>
-    </div>
+    <label class="td-cmd"><span>dbt ls --select</span><input id="selector" value={text} spellcheck={false} autocapitalize="off" autocomplete="off" onInput={(e) => setText(e.currentTarget.value)} /></label>
+    <div class="td-row"><div class="td-ideas">{ideas.map((i) => <button key={i} aria-pressed={i === text} onClick={() => setText(i)}>{i}</button>)}</div>
+      <p class={error ? 'warn' : ''} aria-live="polite">{error || `${hit.size} of ${dag.nodes.length} selected`}</p></div>
+    <div class="td-graph"><svg viewBox={`-1 0 ${VW + 2} ${VH}`} role="group" aria-label="Project graph">
+      {LAYERS.map((l, i) => <text key={l} class="td-layer" x={i * STEP} y="16">{l}</text>)}
+      {[...dag.edges].sort((a, b) => +on(a) - +on(b)).map((e) => <path key={e.join()} class={on(e) ? 'on' : ''} d={route(e[0], e[1])} />)}
+      {dag.nodes.map((n) => { const [x, y] = pos.get(n.name)!, sel = hit.has(n.name); return <g key={n.name} class={`${KIND[n.layer]} ${sel ? 'on' : ''}`} role="button" tabIndex={0} aria-label={`${n.name}${sel ? ', selected' : ''}`} onClick={() => pick(n.name)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(n.name); } }}><rect x={x} y={y} width={W} height={H} rx="4" /><text x={x + 14} y={y + H / 2 + 5}>{n.name}</text></g>; })}
+    </svg></div>
   </section>;
 }

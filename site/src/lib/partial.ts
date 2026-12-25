@@ -12,6 +12,5 @@ export function credit(q: Question, v: Value, seed: string): number {
   }
   // Half credit at most for the wrong options that were correctly rejected first.
   if (q.type === 'domc') { const said = v as boolean[]; return domcState(q, options(q, seed), said) === 'wrong' ? (0.5 * (said.length - 1)) / (q.x!.length + 1) : 0; }
-  if (q.type === 'hotspot') return Math.abs((v as number) - q.line!) === 1 ? 0.25 : 0;
   return 0;
 }

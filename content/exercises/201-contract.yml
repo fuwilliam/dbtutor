@@ -1,6 +1,17 @@
 title: Enforce a contract
 topic: 2
 brief: "Other teams depend on `dim_customers`. Enforce a contract on it, with a `not_null` constraint on `customer_id`. Run it, read the mismatch dbt reports, and fix the YAML and SQL until it builds. `lifetime_value` must be `decimal(10,2)`."
+learn:
+  text: "An enforced contract makes dbt compare the columns your SQL returns with the ones in the YAML before it builds. Every column needs a `data_type`. If they differ, dbt prints a table of the mismatches."
+  code: |
+    models:
+      - name: fct_payments
+        config: {contract: {enforced: true}}
+        columns:
+          - name: payment_id
+            data_type: bigint
+            constraints: [{type: not_null}]
+          - {name: amount, data_type: "decimal(10,2)"}
 open: models/marts/_marts.yml
 files:
   models/marts/_marts.yml: |
