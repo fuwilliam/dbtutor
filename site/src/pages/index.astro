@@ -3,21 +3,20 @@ import Base from '../layouts/Base.astro'; import TryDag from '../components/TryD
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const topics = Object.entries(TOPICS).map(([t, name]) => ({ t, name, ex: exercises.filter((e) => e.topic === +t).length, qs: questions.filter((q) => q.topic === +t).length }));
 ---
-<Base title="dbtutor">
-<div class="hero"><h1>Learn dbt in your browser</h1><p>Exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. Everything runs on dbt Core 1.11, with nothing to install.</p>
-<div class="row"><a class="btn primary" href={`${base}learn/`}>Start the exercises</a><a class="btn" href={`${base}practice/`}>Practice questions</a></div></div>
+<Base title="dbtutor" layout="home">
+<div class="hero"><h1>Learn dbt in your browser</h1><div><p>Exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. It all runs on dbt Core 1.11, with nothing to install.</p>
+<div class="row"><a class="btn primary" href={`${base}learn/`}>Start the exercises</a><a class="btn" href={`${base}practice/`}>Practice questions</a></div></div></div>
 <TryDag client:load />
-<div class="parts">
-  <a href={`${base}learn/`}><h2>Exercises</h2><p>{exercises.length} small dbt projects, each with a problem to fix. Edit the files, run dbt and check your work.</p></a>
-  <a href={`${base}practice/`}><h2>Practice</h2><p>{questions.length} questions with explanations and links to the docs. Many can be tried on a live project.</p></a>
-  <a href={`${base}exam/`}><h2>Mock exam</h2><p>{EXAM.questions} questions in {EXAM.minutes / 60} hours, in the six official formats, with a score for each topic.</p></a>
-</div>
-<h2>Exam topics</h2>
-<table class="topics"><thead><tr><th>Topic</th><th>Exercises</th><th>Questions</th></tr></thead><tbody>{topics.map((t) => <tr><td>{t.name}</td><td class="n"><a href={`${base}learn/#topic-${t.t}`} aria-label={`${t.ex} exercises on ${t.name}`}>{t.ex}</a></td><td class="n"><a href={`${base}practice/?topic=${t.t}`} aria-label={`${t.qs} questions on ${t.name}`}>{t.qs}</a></td></tr>)}</tbody></table>
+<h2 class="big">{exercises.length} exercises, {questions.length} questions</h2>
+<ul class="topics">{topics.map((t) => <li data-topic={t.t}><h3>{t.name}</h3><p><a href={`${base}learn/#topic-${t.t}`} aria-label={`${t.ex} exercises on ${t.name}`}><b>{t.ex}</b> exercises</a><a href={`${base}practice/?topic=${t.t}`} aria-label={`${t.qs} questions on ${t.name}`}><b>{t.qs}</b> questions</a></p></li>)}</ul>
+<section class="exam"><div><h2>Mock exam</h2><p>All six official question formats, a clock, and a score for each topic at the end.</p><a class="btn" href={`${base}exam/`}>Go to the mock exam</a></div>
+<dl><div><dd>{EXAM.questions}</dd><dt>questions</dt></div><div><dd>{EXAM.minutes}</dd><dt>minutes</dt></div><div><dd>{EXAM.pass * 100}%</dd><dt>to pass</dt></div></dl></section>
 </Base>
 <style>
-.hero { max-width: 42rem; margin-bottom: 2.5rem; } .hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.05; letter-spacing: -.045em; margin-bottom: 1rem; } .hero p { font-size: 1.125rem; color: var(--dim); margin: 0 0 1.6rem; }
-.parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; margin: 3.5rem 0 4rem; } .parts a { color: inherit; text-decoration: none; } .parts h2 { font-size: 1.125rem; margin: 0 0 .35rem; } .parts p { margin: 0; color: var(--dim); font-size: .9688rem; } .parts a:hover h2 { color: var(--accent); }
-.topics th:not(:first-child), .topics td:not(:first-child) { width: 8rem; text-align: right; padding-right: 0; }
-@media (max-width: 760px) { .parts { grid-template-columns: 1fr; gap: 1.5rem; margin: 2.5rem 0; } .topics th:not(:first-child), .topics td:not(:first-child) { width: 5.5rem; } }
+.hero { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1.5rem 3rem; align-items: end; } .hero h1 { font-size: clamp(2.7rem, 5.7vw, 5.4rem); line-height: .9; font-weight: 850; letter-spacing: -.05em; margin: 0; } .hero p { font-size: 1.125rem; margin: 0 0 1.25rem; } .hero .btn { padding: .75rem 1.25rem; font-size: 1rem; }
+.big { font-size: clamp(1.9rem, 4.6vw, 3.4rem); line-height: 1; font-weight: 800; letter-spacing: -.04em; margin: clamp(4rem, 9vw, 7rem) 0 1.75rem; }
+.topics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; } .topics li { display: flex; flex-direction: column; justify-content: space-between; min-height: 14rem; padding: 1.4rem; border-radius: 18px; background: var(--c); color: var(--on-color); } .topics h3 { font-size: 1.55rem; line-height: 1.05; font-weight: 750; font-stretch: 110%; margin: 0; } .topics p { margin: 0; display: grid; } .topics a { color: inherit; text-decoration: none; font-weight: 550; } .topics a:hover { text-decoration: underline; } .topics b { font-size: 1.6rem; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.topics li:first-child { grid-column: span 2; } .topics li:first-child h3 { font-size: clamp(1.8rem, 4vw, 3rem); }
+.exam { margin-top: clamp(4rem, 9vw, 7rem); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem 4rem; align-items: end; } .exam h2 { font-size: clamp(1.9rem, 4.6vw, 3.4rem); line-height: 1; font-weight: 800; letter-spacing: -.04em; margin: 0 0 1rem; } .exam p { max-width: 40ch; margin: 0 0 1.4rem; } .exam dl { display: flex; gap: 2.5rem; margin: 0; } .exam dd { margin: 0; font-size: clamp(2.6rem, 7vw, 5.5rem); line-height: .95; font-weight: 850; font-stretch: 112%; letter-spacing: -.05em; } .exam dt { color: var(--dim); }
+@media (max-width: 860px) { .hero, .exam { grid-template-columns: minmax(0, 1fr); } .topics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .topics li { min-height: 11rem; padding: 1.1rem; } .topics h3 { font-size: clamp(1.05rem, 4.6vw, 1.25rem); } .exam dl { gap: 1.5rem; } }
 </style>

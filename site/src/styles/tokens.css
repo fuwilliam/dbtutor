@@ -1,12 +1,12 @@
-/* Design tokens. Green, amber and red always mean pass, warn and fail, as in dbt output. */
+/* Design tokens. The colours come from coffee packaging, because the sample project is a roastery. Green, amber and red text always means pass, warn and fail. */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #0d0e11); --panel: light-dark(#ffffff, #15161a); --sunk: light-dark(#f4f4f5, #1d1f24);
-  --ink: light-dark(#131417, #ededf0); --dim: light-dark(#5e616b, #9b9ea9);
-  --line: light-dark(#e5e5e9, #282a31); --line-strong: light-dark(#c9cad1, #42454f);
-  --accent: light-dark(#2f49e0, #93a5ff); --on-accent: light-dark(#ffffff, #0d1130); --accent-soft: light-dark(#ecefff, #20264a);
-  --pass: light-dark(#157a3e, #56d08a); --pass-soft: light-dark(#e9f7ee, #14291d); --warn: light-dark(#8f5a00, #f0b64a); --fail: light-dark(#c02a2a, #ff8580); --fail-soft: light-dark(#fdeeee, #331a1b);
-  --shadow: 0 1px 2px light-dark(#13141708, #0000), 0 12px 32px -12px light-dark(#1314171f, #0000);
-  --sans: "Geist Variable", system-ui, "Segoe UI", sans-serif; --mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --r: 8px; --head: 3.5rem; --gutter: clamp(1rem, 4vw, 2rem);
+  --bg: light-dark(#ffe6df, #0c2b25); --panel: light-dark(#fff8f5, #0f332c); --sunk: light-dark(#fbd6cb, #174238);
+  --ink: light-dark(#10302a, #fff2df); --dim: light-dark(#6b4a42, #a9c4b8);
+  --line: light-dark(#f2c3b6, #20493f); --line-strong: light-dark(#d99b8b, #42776a);
+  --accent: light-dark(#b72d14, #ffb92e); --on-accent: light-dark(#ffffff, #1d1500); --accent-soft: light-dark(#ffd3c6, #3a4524);
+  --sky: #7cc8f2; --gold: #ffb92e; --pink: #ff9dbb; --coral: #ff5c3e; --cream: #fff0d8; --on-color: #14211d;
+  --pass: light-dark(#12683a, #7fe39a); --pass-soft: light-dark(#dcefdc, #17503a); --warn: light-dark(#7d4b00, #ffc65c); --fail: light-dark(#a8201a, #ffa294); --fail-soft: light-dark(#ffcfc8, #4e2b27);
+  --sans: "Archivo Variable", system-ui, "Segoe UI", sans-serif; --mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r: 10px; --head: 4rem; --gutter: clamp(1rem, 4vw, 2.5rem);
 }
