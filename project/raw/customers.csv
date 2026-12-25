@@ -1,0 +1,9 @@
+id,name,email,city,created_at
+1,Ada Osei,ada@example.com,Lisbon,2026-01-01 09:00:00
+2,Bruno Lima,bruno@example.com,Porto,2026-01-02 09:00:00
+3,Chen Wei,chen@example.com,Lisbon,2026-01-03 09:00:00
+4,Dara Novak,dara@example.com,Braga,2026-01-04 09:00:00
+5,Elif Kaya,elif@example.com,Porto,2026-01-05 09:00:00
+6,Femi Ade,femi@example.com,Lisbon,2026-01-06 09:00:00
+7,Greta Holm,greta@example.com,Faro,2026-01-07 09:00:00
+8,Hiro Sato,hiro@example.com,Braga,2026-01-08 09:00:00

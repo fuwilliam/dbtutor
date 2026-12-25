@@ -1,0 +1,4 @@
+# Local dbt for the CLI track. The exam covers dbt Core 1.11.
+dbt-core~=1.11.0
+dbt-duckdb~=1.10
+pyyaml

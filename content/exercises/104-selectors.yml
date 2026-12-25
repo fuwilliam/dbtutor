@@ -1,0 +1,15 @@
+title: Select exactly what you need
+topic: 1
+brief: "No editing here. Use `dbt ls` with `--resource-type model` to list three sets: **(1)** `fct_orders` and everything downstream, **(2)** `fct_orders` and only its direct parents, **(3)** models upstream of both `daily_revenue` and `dim_customers`."
+open: models/marts/fct_orders.sql
+files: {}
+try: [dbt ls --resource-type model, dbt ls --help]
+checks:
+  - {label: 'fct_orders and everything downstream (3 models)', ran: '^dbt (ls|list)\b.*fct_orders\+', out: '(?s)^(?!.*(stg_|int_)).*daily_revenue.*dim_customers.*fct_orders|(?s:^(?!.*(stg_|int_))(?=.*daily_revenue)(?=.*dim_customers).*fct_orders)'}
+  - {label: 'fct_orders and direct parents only (3 models)', ran: '^dbt (ls|list)\b.*1\+fct_orders', out: '(?s)^(?!.*(stg_products|dim_customers))(?=.*stg_orders)(?=.*int_order_totals).*fct_orders'}
+  - {label: 'Shared ancestors of both marts, using an intersection', ran: '^dbt (ls|list)\b.*\+(daily_revenue|dim_customers),\+(daily_revenue|dim_customers)', out: '(?s)^(?!.*(stg_customers|dim_customers|daily_revenue)).*fct_orders'}
+hints: ["A + after the name means children. A + before it means parents.", "A number limits how far to go: 1+model.", "A space means union. A comma with no space means intersection."]
+takeaway: A space between selectors is a union (OR). A comma is an intersection (AND). The number goes on the outer side of the plus sign.
+docs: https://docs.getdbt.com/reference/node-selection/syntax
+solution:
+  commands: [dbt ls --resource-type model --select fct_orders+, dbt ls --resource-type model --select 1+fct_orders, 'dbt ls --resource-type model --select +daily_revenue,+dim_customers']

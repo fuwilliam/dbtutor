@@ -1,0 +1,37 @@
+title: Write your own generic test
+topic: 5
+brief: "Write a reusable test named `is_positive` in `tests/generic/` that fails on values of zero or less. Apply it to `price` in `stg_products` and `quantity` in `stg_order_items`."
+open: tests/generic/is_positive.sql
+files:
+  tests/generic/is_positive.sql: ""
+  models/staging/_more_tests.yml: |
+    models:
+      - name: stg_products
+        columns:
+          - name: price
+      - name: stg_order_items
+        columns:
+          - name: quantity
+try: [dbt build --select stg_products stg_order_items]
+checks:
+  - {label: The test is applied to price, node: 'test\.roastery\.is_positive_stg_products_price.*'}
+  - {label: The test is applied to quantity, node: 'test\.roastery\.is_positive_stg_order_items_quantity.*'}
+  - {label: Both pass on the current data, cmd: build --select stg_products stg_order_items, out: 'PASS=4 '}
+  - {label: 'It selects bad rows, not good ones', file: tests/generic/is_positive.sql, has: '<=\s*0|<\s*1\b|not\s*\(?.*>\s*0'}
+hints: ["{% test is_positive(model, column_name) %} ... {% endtest %}", "A test passes when its query returns no rows, so select the bad ones."]
+takeaway: "Singular tests are one-off queries in tests/. Generic tests are parameterized with a test block and applied in YAML. Both pass when they return zero rows."
+docs: https://docs.getdbt.com/best-practices/writing-custom-generic-tests
+solution:
+  files:
+    tests/generic/is_positive.sql: |
+      {% test is_positive(model, column_name) %}
+      select * from {{ model }} where {{ column_name }} <= 0
+      {% endtest %}
+    models/staging/_more_tests.yml: |
+      models:
+        - name: stg_products
+          columns:
+            - {name: price, data_tests: [is_positive]}
+        - name: stg_order_items
+          columns:
+            - {name: quantity, data_tests: [is_positive]}

@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro'; import TryDag from '../components/TryDag'; import { exercises, questions } from '../lib/content'; import { EXAM, TOPICS } from '../lib/quiz';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const topics = Object.entries(TOPICS).map(([t, name]) => ({ t, name, ex: exercises.filter((e) => e.topic === +t).length, qs: questions.filter((q) => q.topic === +t).length }));
+---
+<Base title="dbtutor">
+<div class="hero"><h1>Learn dbt in your browser</h1><p>Exercises, practice questions and a mock exam for the dbt Analytics Engineering Certification. Everything runs on dbt Core 1.11, with nothing to install.</p>
+<div class="row"><a class="btn primary" href={`${base}learn/`}>Start the exercises</a><a class="btn" href={`${base}practice/`}>Practice questions</a></div></div>
+<TryDag client:load />
+<div class="parts">
+  <a href={`${base}learn/`}><h2>Exercises</h2><p>{exercises.length} small dbt projects, each with a problem to fix. Edit the files, run dbt and check your work.</p></a>
+  <a href={`${base}practice/`}><h2>Practice</h2><p>{questions.length} questions with explanations and links to the docs. Many can be tried on a live project.</p></a>
+  <a href={`${base}exam/`}><h2>Mock exam</h2><p>{EXAM.questions} questions in {EXAM.minutes / 60} hours, in the six official formats, with a score for each topic.</p></a>
+</div>
+<h2>Exam topics</h2>
+<table class="topics"><thead><tr><th>Topic</th><th>Exercises</th><th>Questions</th></tr></thead><tbody>{topics.map((t) => <tr><td>{t.name}</td><td class="n"><a href={`${base}learn/#topic-${t.t}`} aria-label={`${t.ex} exercises on ${t.name}`}>{t.ex}</a></td><td class="n"><a href={`${base}practice/?topic=${t.t}`} aria-label={`${t.qs} questions on ${t.name}`}>{t.qs}</a></td></tr>)}</tbody></table>
+</Base>
+<style>
+.hero { max-width: 42rem; margin-bottom: 2.5rem; } .hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.05; letter-spacing: -.045em; margin-bottom: 1rem; } .hero p { font-size: 1.125rem; color: var(--dim); margin: 0 0 1.6rem; }
+.parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.5rem; margin: 3.5rem 0 4rem; } .parts a { color: inherit; text-decoration: none; } .parts h2 { font-size: 1.125rem; margin: 0 0 .35rem; } .parts p { margin: 0; color: var(--dim); font-size: .9688rem; } .parts a:hover h2 { color: var(--accent); }
+.topics th:not(:first-child), .topics td:not(:first-child) { width: 8rem; text-align: right; padding-right: 0; }
+@media (max-width: 760px) { .parts { grid-template-columns: 1fr; gap: 1.5rem; margin: 2.5rem 0; } .topics th:not(:first-child), .topics td:not(:first-child) { width: 5.5rem; } }
+</style>

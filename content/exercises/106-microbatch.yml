@@ -1,0 +1,26 @@
+title: Process time in batches
+topic: 1
+brief: "Convert `fct_orders` to the `microbatch` strategy with daily batches starting 2026-02-01. Then backfill only 1 to 4 February with `--event-time-start` and `--event-time-end`. The end date is exclusive."
+open: models/marts/fct_orders.sql
+files: {}
+try: ['dbt run --select +fct_orders --event-time-start 2026-02-01 --event-time-end 2026-02-05', 'sql "select cast(ordered_at as date) d, count(*) from fct_orders group by 1 order by 1"']
+checks:
+  - {label: The strategy is microbatch, node: model.roastery.fct_orders, path: config.incremental_strategy, equals: microbatch}
+  - {label: Batches are daily, node: model.roastery.fct_orders, path: config.batch_size, equals: day}
+  - {label: event_time is set, node: model.roastery.fct_orders, path: config.event_time, equals: ordered_at}
+  - {label: 'Exactly 4 days loaded (12 orders)', sql: "select count(*), min(cast(ordered_at as date)), max(cast(ordered_at as date)) from fct_orders", equals: [[12, "2026-02-01", "2026-02-04"]]}
+hints: ["Set materialized, incremental_strategy, event_time, batch_size and begin in config().", "Set event_time on stg_orders too, so dbt can filter that input for each batch.", "You don't need is_incremental(). dbt writes the filter."]
+takeaway: Microbatch replaces is_incremental() with event_time, batch_size and begin. Upstream models are only filtered if they also have event_time configured.
+docs: https://docs.getdbt.com/docs/build/incremental-microbatch
+solution:
+  files:
+    models/staging/stg_orders.sql: |
+      {{ config(event_time='ordered_at') }}
+      select id as order_id, customer_id, status, ordered_at, loaded_at
+      from {{ source('shop', 'orders') }}
+    models/marts/fct_orders.sql: |
+      {{ config(materialized='incremental', incremental_strategy='microbatch', event_time='ordered_at', batch_size='day', begin='2026-02-01') }}
+      select o.order_id, o.customer_id, o.status, o.ordered_at, t.items, t.order_total
+      from {{ ref('stg_orders') }} o
+      join {{ ref('int_order_totals') }} t using (order_id)
+  commands: [dbt run --select +fct_orders --event-time-start 2026-02-01 --event-time-end 2026-02-05]

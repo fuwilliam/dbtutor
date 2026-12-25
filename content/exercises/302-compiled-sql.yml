@@ -1,0 +1,31 @@
+title: Debug through compiled SQL
+topic: 3
+brief: "`category_revenue` parses but fails in the warehouse. The Jinja looks fine at a glance, so read the SQL it produces."
+open: models/marts/category_revenue.sql
+files:
+  models/marts/category_revenue.sql: |
+    select i.order_id
+    {% for c in ['beans', 'gear'] %}
+      , sum(case when p.category = {{ c }} then i.quantity * p.price else 0 end) as {{ c }}_revenue
+    {% endfor %}
+    from {{ ref('stg_order_items') }} i
+    join {{ ref('stg_products') }} p using (product_id)
+    group by 1
+try: [dbt run --select +category_revenue, dbt compile --select category_revenue, cat target/compiled/roastery/models/marts/category_revenue.sql]
+checks:
+  - {label: The model runs, cmd: run --select +category_revenue}
+  - {label: It still loops over categories, file: models/marts/category_revenue.sql, has: '{%-?\s*for '}
+  - {label: Revenue adds up, sql: "select round(sum(beans_revenue) + sum(gear_revenue), 2) = (select round(sum(i.quantity * p.price_cents) / 100.0, 2) from raw.order_items i join raw.products p on p.id = i.product_id) from category_revenue", equals: [[true]]}
+hints: ["In the compiled SQL, what does p.category = ... compare with?", "Jinja prints the text without quotes. SQL needs them."]
+takeaway: target/compiled holds the plain select. target/run holds the full statement dbt sent, including the create table wrapper.
+docs: https://docs.getdbt.com/faqs/Runs/checking-logs
+solution:
+  files:
+    models/marts/category_revenue.sql: |
+      select i.order_id
+      {% for c in ['beans', 'gear'] %}
+        , sum(case when p.category = '{{ c }}' then i.quantity * p.price else 0 end) as {{ c }}_revenue
+      {% endfor %}
+      from {{ ref('stg_order_items') }} i
+      join {{ ref('stg_products') }} p using (product_id)
+      group by 1

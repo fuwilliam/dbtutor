@@ -1,0 +1,23 @@
+title: Build only what changed
+topic: 7
+brief: "This is a CI job in miniature. Production artifacts are in `prod_state/`, dev is empty, and `dim_customers` was edited. Build only the modified model and anything downstream, reading unchanged parents from production."
+open: models/marts/dim_customers.sql
+files: {}
+setup: [dbt build --target prod, cp -r target prod_state, rm -r target]
+after_setup:
+  models/marts/dim_customers.sql: |
+    select c.customer_id, c.customer_name, c.city, count(o.order_id) as orders,
+      coalesce(sum(o.order_total), 0) as lifetime_value, max(o.ordered_at) as last_order_at
+    from {{ ref('stg_customers') }} c
+    left join {{ ref('fct_orders') }} o using (customer_id)
+    group by 1, 2, 3
+try: [dbt ls --select state:modified+ --state prod_state, dbt build --select state:modified+ --state prod_state]
+checks:
+  - {label: You selected by state, ran: '^dbt (build|run)\b.*state:modified'}
+  - {label: dim_customers was built in dev, sql: "select count(*) from information_schema.columns where table_schema = 'main' and table_name = 'dim_customers' and column_name = 'last_order_at'", equals: [[1]]}
+  - {label: Its parents were not rebuilt in dev, sql: "select count(*) from information_schema.tables where table_schema = 'main' and table_name in ('fct_orders', 'stg_customers')", equals: [[0]]}
+hints: ["Without --defer, the build fails. Read which schema it looks in.", "Add --defer. It uses the same --state folder."]
+takeaway: "--state says what to compare with. --defer says where to find parents you didn't build. Slim CI needs both."
+docs: https://docs.getdbt.com/reference/node-selection/defer
+solution:
+  commands: [dbt build --select state:modified+ --defer --state prod_state]

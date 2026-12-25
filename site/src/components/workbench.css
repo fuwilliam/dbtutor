@@ -1,0 +1,32 @@
+.wb { container-type: inline-size; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.wb-main { position: relative; min-width: 0; min-height: 0; display: grid; grid-template: "bar bar" auto "edit term" minmax(0, 1fr) "err err" auto / minmax(0, 1fr) minmax(0, 1fr); }
+.wb-bar { grid-area: bar; display: flex; align-items: center; gap: .4rem; padding: .45rem .6rem; border-bottom: 1px solid var(--line); min-width: 0; } .wb-bar select { flex: 1; min-width: 0; border-color: transparent; } .wb-bar select, .wb-bar input, .wb-path { font: 13px var(--mono); }
+.wb-bar button { flex: none; font-size: .8125rem; padding: .3rem .65rem; border-color: transparent; background: none; color: var(--dim); } .wb-bar button:hover:enabled { color: var(--ink); background: var(--sunk); } .wb-bar form { flex: 1; min-width: 0; display: flex; gap: .4rem; } .wb-bar input { flex: 1; min-width: 0; max-width: 26rem; padding: .3rem .6rem; }
+.wb-tree, .wb-path { display: none; }
+.wb-edit { grid-area: edit; min-width: 0; min-height: 0; overflow: hidden; } .editor { height: 100%; }
+.wb-err { grid-area: err; margin: 0; padding: .5rem .9rem; font-size: .875rem; border-top: 1px solid var(--line); }
+/* The terminal is dark in both themes. */
+.wb-term { --ink: #ededf0; --dim: #9b9ea9; --line: #282a31; --accent: #93a5ff; --pass: #56d08a; --warn: #f0b64a; --fail: #ff8580; grid-area: term; color-scheme: dark; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #131418; color: var(--ink); font: 13px/1.6 var(--mono); }
+.wb-log { flex: 1; min-height: 0; overflow: auto; padding: .9rem 1rem; } .wb-log p { margin: 0; } .wb-log pre { margin: .2rem 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: #c6c8d0; } .wb-cmd { font-weight: 600; }
+.wb-chips { flex: none; display: flex; gap: .4rem; overflow-x: auto; padding: .6rem 1rem; scrollbar-width: none; } .wb-chips button { flex: none; max-width: 26rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); padding: .35rem .65rem; border-color: transparent; background: #24262d; } .wb-chips button:hover:enabled { background: #30333c; }
+.wb-term form { flex: none; display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem .5rem 1rem; border-top: 1px solid var(--line); } .wb-term label { color: var(--accent); } .wb-term input { flex: 1; min-width: 0; font: 13px var(--mono); background: none; border: 0; padding: .35rem 0; outline: 0; } .wb-term form:focus-within { box-shadow: inset 0 1px var(--accent); } .wb-term form button { font: 500 13px var(--sans); padding: .3rem .8rem; background: #24262d; border-color: transparent; }
+.wb-lost { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; background: color-mix(in srgb, var(--bg) 92%, transparent); }
+.wb-boot { display: grid; justify-items: center; align-content: center; gap: .3rem; min-height: 16rem; padding: 1.5rem; text-align: center; } .wb-boot p { margin: .8rem 0 0; font-weight: 500; } .wb-boot small { color: var(--dim); max-width: 44ch; font-size: .875rem; }
+.wb-boot .bar { width: 12rem; height: 4px; border-radius: 2px; overflow: hidden; background: var(--sunk); } .wb-boot .bar::after { content: ""; display: block; width: 35%; height: 100%; border-radius: 2px; background: var(--accent); animation: slide 1.2s ease-in-out infinite alternate; } @keyframes slide { to { transform: translateX(186%); } }
+
+/* Exercise page: fills the window */
+.wb-full { display: grid; grid-template-columns: 23rem minmax(0, 1fr); height: calc(100dvh - var(--head)); border: 0; border-radius: 0; }
+.wb-side { overflow-y: auto; padding: 1.4rem 1.5rem 2rem; border-right: 1px solid var(--line); display: grid; gap: 1.75rem; align-content: start; }
+.wb-checks ul { margin: 0 0 1.1rem; padding: 0; list-style: none; display: grid; gap: .65rem; font-size: .9375rem; line-height: 1.45; } .wb-checks li { display: flex; gap: .7rem; } .wb-checks li .tick { margin-top: .1rem; } .wb-checks li div { min-width: 0; } .wb-checks li pre { margin: .35rem 0 0; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--dim); max-height: 9rem; overflow-y: auto; } .wb-checks > button { width: 100%; }
+.wb-full .wb-main { grid-template: "bar bar" auto "tree edit" minmax(0, 1.15fr) "tree term" minmax(0, 1fr) "err err" auto / 12.5rem minmax(0, 1fr); }
+@container (min-width: 1000px) {
+  .wb-full .wb-bar select { display: none; } .wb-full .wb-path { display: block; flex: 1; min-width: 0; padding: 0 .4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wb-full .wb-tree { grid-area: tree; display: block; overflow-y: auto; padding: .7rem .5rem; border-right: 1px solid var(--line); }
+  .wb-tree div + div { margin-top: .8rem; } .wb-tree p { margin: 0 0 .15rem; padding: 0 .55rem; font-size: .75rem; color: var(--dim); overflow-wrap: anywhere; } .wb-tree button { display: block; width: 100%; padding: .27rem .55rem; border: 0; border-radius: 6px; background: none; text-align: left; font: 12.5px/1.5 var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wb-tree [aria-current] { background: var(--accent-soft); color: var(--accent); }
+}
+@media (max-width: 1050px) { .wb-full .wb-main { grid-template: "bar" auto "edit" minmax(0, 1.15fr) "term" minmax(0, 1fr) "err" auto / minmax(0, 1fr); } .wb-full { grid-template-columns: 20rem minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .wb-full { display: block; height: auto; } .wb-side { border-right: 0; border-bottom: 1px solid var(--line); padding-inline: var(--gutter); }
+  .wb-main, .wb-full .wb-main { height: auto !important; grid-template: "bar" auto "edit" 18rem "term" 22rem "err" auto / minmax(0, 1fr); } .wb input, .wb select, .wb-term input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .wb-boot .bar::after { animation: none; width: 100%; opacity: .5; } }

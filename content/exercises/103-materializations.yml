@@ -1,0 +1,32 @@
+title: Choose where config lives
+topic: 1
+brief: "Two changes. Make every `intermediate` model a view by editing `dbt_project.yml`. Then make `daily_revenue` a view from inside its own file, leaving the other marts as tables."
+open: dbt_project.yml
+files: {}
+try: [dbt build, 'sql "select table_name, table_type from information_schema.tables where table_schema = ''main''"']
+checks:
+  - {label: int_order_totals is a view, node: model.roastery.int_order_totals, path: config.materialized, equals: view}
+  - {label: daily_revenue is a view, node: model.roastery.daily_revenue, path: config.materialized, equals: view}
+  - {label: fct_orders is still a table, node: model.roastery.fct_orders, path: config.materialized, equals: table}
+  - {label: The override is in the model file, file: models/marts/daily_revenue.sql, has: 'config\s*\('}
+hints: ["In dbt_project.yml, change +materialized under intermediate.", "Add {{ config(materialized='view') }} at the top of daily_revenue.sql."]
+takeaway: The most specific config wins. An in-file config() beats a properties YAML file, which beats dbt_project.yml.
+docs: https://docs.getdbt.com/reference/configs-and-properties
+solution:
+  files:
+    dbt_project.yml: |
+      name: roastery
+      version: "1.0.0"
+      config-version: 2
+      profile: roastery
+      models:
+        roastery:
+          staging: {+materialized: view}
+          intermediate: {+materialized: view}
+          marts: {+materialized: table}
+    models/marts/daily_revenue.sql: |
+      {{ config(materialized='view') }}
+      select cast(ordered_at as date) as order_date, count(*) as orders, sum(order_total) as revenue
+      from {{ ref('fct_orders') }}
+      where status != 'cancelled'
+      group by 1

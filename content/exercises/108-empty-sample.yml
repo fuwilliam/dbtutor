@@ -1,0 +1,21 @@
+title: Dry-run with --empty, then --sample
+topic: 1
+brief: "First check that the whole project is valid without processing any rows. Then build it with only the orders from 1 and 2 February, using `--sample`. For that, dbt needs to know the `event_time` of `stg_orders`."
+open: models/staging/stg_orders.sql
+files: {}
+try: [dbt run --empty, 'sql "select count(*) from fct_orders"', "dbt run --sample \"{'start': '2026-02-01', 'end': '2026-02-03'}\""]
+checks:
+  - {label: You did an empty run, ran: '^dbt (run|build)\b.*--empty'}
+  - {label: stg_orders has an event_time, node: model.roastery.stg_orders, path: config.event_time, equals: ordered_at}
+  - {label: You did a sample run, ran: '^dbt (run|build)\b.*--sample'}
+  - {label: fct_orders holds just those two days, sql: "select count(*), max(cast(ordered_at as date)) from fct_orders", equals: [[6, "2026-02-02"]]}
+hints: ["--empty limits every ref and source to zero rows but still runs the SQL.", "Add {{ config(event_time='ordered_at') }} to stg_orders.", "The end of a sample window is exclusive."]
+takeaway: "--empty proves the SQL and schemas work at almost no cost. --sample gives you a small slice of real data. Tests can pass on an empty build because there are no rows to fail."
+docs: https://docs.getdbt.com/docs/build/sample-flag
+solution:
+  files:
+    models/staging/stg_orders.sql: |
+      {{ config(event_time='ordered_at') }}
+      select id as order_id, customer_id, status, ordered_at, loaded_at
+      from {{ source('shop', 'orders') }}
+  commands: [dbt run --empty, "dbt run --sample \"{'start': '2026-02-01', 'end': '2026-02-03'}\""]

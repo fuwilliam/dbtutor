@@ -1,0 +1,24 @@
+title: Reconnect the DAG
+topic: 1
+brief: "`daily_revenue` reads from a hard-coded table, so dbt doesn't know it depends on `fct_orders` and may build it too early. Fix the lineage."
+open: models/marts/daily_revenue.sql
+files:
+  models/marts/daily_revenue.sql: |
+    select cast(ordered_at as date) as order_date, count(*) as orders, sum(order_total) as revenue
+    from main.fct_orders
+    where status != 'cancelled'
+    group by 1
+try: [dbt ls --select +daily_revenue, dbt build]
+checks:
+  - {label: daily_revenue depends on fct_orders, node: model.roastery.daily_revenue, path: depends_on.nodes, includes: model.roastery.fct_orders}
+  - {label: The whole project builds, cmd: build}
+hints: ["Run dbt ls --select +daily_revenue. What is missing upstream?", "Replace main.fct_orders with a ref()."]
+takeaway: ref() does two jobs. It resolves the right schema for the current target, and it creates the DAG edge that sets build order.
+docs: https://docs.getdbt.com/reference/dbt-jinja-functions/ref
+solution:
+  files:
+    models/marts/daily_revenue.sql: |
+      select cast(ordered_at as date) as order_date, count(*) as orders, sum(order_total) as revenue
+      from {{ ref('fct_orders') }}
+      where status != 'cancelled'
+      group by 1

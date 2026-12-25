@@ -1,0 +1,27 @@
+title: Keep history with a snapshot
+topic: 1
+brief: "Order statuses get overwritten at the source. Define a YAML snapshot named `orders_snapshot` on `stg_orders` that tracks changes to `status`. Take a snapshot, run `new_day`, then take another."
+open: snapshots/orders_snapshot.yml
+files:
+  snapshots/orders_snapshot.yml: |
+    snapshots: []
+try: [dbt run --select stg_orders, dbt snapshot, dbt run-operation new_day, dbt snapshot, 'sql "select order_id, status, dbt_valid_from, dbt_valid_to from orders_snapshot where order_id = 30"']
+checks:
+  - {label: The snapshot exists, node: snapshot.roastery.orders_snapshot}
+  - {label: It uses the check strategy, node: snapshot.roastery.orders_snapshot, path: config.strategy, equals: check}
+  - {label: Order 30 has two versions, sql: "select count(*) from orders_snapshot where order_id = 30", equals: [[2]]}
+  - {label: The current version is the refund, sql: "select status from orders_snapshot where order_id = 30 and dbt_valid_to is null", equals: [[refunded]]}
+hints: ["A YAML snapshot needs name, relation and config.", "relation: ref('stg_orders')", "config needs unique_key, strategy: check and check_cols: [status]."]
+takeaway: Use the timestamp strategy when you have a reliable updated_at column. Use check when you don't. Current rows have a null dbt_valid_to.
+docs: https://docs.getdbt.com/docs/build/snapshots
+solution:
+  files:
+    snapshots/orders_snapshot.yml: |
+      snapshots:
+        - name: orders_snapshot
+          relation: ref('stg_orders')
+          config:
+            unique_key: order_id
+            strategy: check
+            check_cols: [status]
+  commands: [dbt run --select stg_orders, dbt snapshot, dbt run-operation new_day, dbt snapshot]

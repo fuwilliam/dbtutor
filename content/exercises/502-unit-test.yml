@@ -1,0 +1,43 @@
+title: Unit test the logic
+topic: 5
+brief: "`daily_revenue` should ignore cancelled orders, but there's a bug and every data test passes anyway. Write a unit test named `ignores_cancelled_orders` that catches it, watch it fail, then fix the model."
+open: models/marts/_unit_tests.yml
+files:
+  models/marts/daily_revenue.sql: |
+    select cast(ordered_at as date) as order_date, count(*) as orders, sum(order_total) as revenue
+    from {{ ref('fct_orders') }}
+    where status != 'canceled'
+    group by 1
+  models/marts/_unit_tests.yml: |
+    unit_tests: []
+    # Each unit test needs: name, model, given (input + rows), expect (rows)
+try: [dbt run --select +daily_revenue, 'dbt test --select daily_revenue,test_type:unit']
+checks:
+  - {label: The unit test exists, node: 'unit_test\.roastery\.daily_revenue\.ignores_cancelled_orders'}
+  - {label: You saw it fail first, ran: '^dbt (test|build)', ok: false, out: 'FAIL 1 .*ignores_cancelled_orders'}
+  - {label: It passes now, cmd: 'build --select +daily_revenue', out: 'PASS .*ignores_cancelled_orders'}
+  - {label: Revenue excludes cancelled orders, sql: "select sum(orders) = (select count(*) from raw.orders where status != 'cancelled') from daily_revenue", equals: [[true]]}
+hints: ["Give it two rows on the same day, one completed and one cancelled.", "expect should contain one row: the date, orders: 1, and only the completed revenue.", "Compare the spelling in the model with the data."]
+takeaway: Data tests check rows after a model is built. Unit tests check logic on fixed inputs before it is built, so dbt build won't build a model whose unit test fails.
+docs: https://docs.getdbt.com/docs/build/unit-tests
+solution:
+  files:
+    models/marts/_unit_tests.yml: |
+      unit_tests:
+        - name: ignores_cancelled_orders
+          model: daily_revenue
+          given:
+            - input: ref('fct_orders')
+              rows:
+                - {order_id: 1, status: completed, ordered_at: "2026-02-01 08:00:00", order_total: 10}
+                - {order_id: 2, status: cancelled, ordered_at: "2026-02-01 09:00:00", order_total: 99}
+          expect:
+            rows:
+              - {order_date: 2026-02-01, orders: 1, revenue: 10}
+  commands: [dbt run --select +daily_revenue, 'dbt test --select daily_revenue,test_type:unit']
+  then:
+    models/marts/daily_revenue.sql: |
+      select cast(ordered_at as date) as order_date, count(*) as orders, sum(order_total) as revenue
+      from {{ ref('fct_orders') }}
+      where status != 'cancelled'
+      group by 1

@@ -1,0 +1,26 @@
+title: Declare who uses your data
+topic: 6
+brief: "The finance team has a dashboard built on `daily_revenue` and `dim_customers`. Declare it as an exposure named `finance_dashboard`, then build everything it needs with one selector."
+open: models/marts/_exposures.yml
+files:
+  models/marts/_exposures.yml: |
+    exposures: []
+try: [dbt ls --resource-type exposure, dbt build --select +exposure:finance_dashboard]
+checks:
+  - {label: The exposure exists, node: exposure.roastery.finance_dashboard}
+  - {label: It is a dashboard, node: exposure.roastery.finance_dashboard, path: type, equals: dashboard}
+  - {label: It depends on daily_revenue, node: exposure.roastery.finance_dashboard, path: depends_on.nodes, includes: model.roastery.daily_revenue}
+  - {label: It depends on dim_customers, node: exposure.roastery.finance_dashboard, path: depends_on.nodes, includes: model.roastery.dim_customers}
+  - {label: You built its upstream models, ran: '^dbt (build|run)\b.*\+exposure:finance_dashboard'}
+hints: ["An exposure needs name, type, owner and depends_on.", "owner needs a name or an email.", "Select it with +exposure:finance_dashboard."]
+takeaway: Exposures are the end of your DAG. They show what breaks when a model changes, and let you build or test everything behind one dashboard.
+docs: https://docs.getdbt.com/docs/build/exposures
+solution:
+  files:
+    models/marts/_exposures.yml: |
+      exposures:
+        - name: finance_dashboard
+          type: dashboard
+          owner: {name: Finance}
+          depends_on: [ref('daily_revenue'), ref('dim_customers')]
+  commands: [dbt build --select +exposure:finance_dashboard]

@@ -1,0 +1,48 @@
+title: Fix a project that won't parse
+topic: 3
+brief: "A teammate's last commit broke the project, and now no dbt command works. Use the error messages to fix the YAML. There is more than one problem, and both tests should survive."
+open: models/marts/_marts.yml
+files:
+  models/marts/_marts.yml: |
+    models:
+      - name: fct_orders
+        columns:
+          - name: order_id
+            data_tests: [unique, not_null]
+          - name: customer_id
+            data_tests:
+              - relationships:
+                  arguments:
+                    to: ref('stg_customer')
+                    field: customer_id
+       - name: daily_revenue
+        columns:
+          - name: order_date
+            data_tests: [unique]
+try: [dbt parse, dbt build]
+checks:
+  - {label: The project parses, cmd: parse}
+  - {label: The relationships test still exists, node: 'test\.roastery\.relationships_fct_orders_.*'}
+  - {label: The order_date test still exists, node: 'test\.roastery\.unique_daily_revenue_.*'}
+  - {label: Everything builds, cmd: build}
+hints: ["The first error gives a line number. Check the indentation around it.", "The second error names something that doesn't exist. Look closely at the ref."]
+takeaway: Parse errors stop every command, because dbt builds the full manifest first. dbt parse is the fastest way to check a fix.
+docs: https://docs.getdbt.com/guides/debug-errors
+solution:
+  files:
+    models/marts/_marts.yml: |
+      models:
+        - name: fct_orders
+          columns:
+            - name: order_id
+              data_tests: [unique, not_null]
+            - name: customer_id
+              data_tests:
+                - relationships:
+                    arguments:
+                      to: ref('stg_customers')
+                      field: customer_id
+        - name: daily_revenue
+          columns:
+            - name: order_date
+              data_tests: [unique]

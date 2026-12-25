@@ -1,0 +1,25 @@
+title: Resume a failed run
+topic: 7
+brief: "The nightly `dbt build` just failed on one model. Fix `fct_orders`, then pick up from the point of failure without rebuilding what already succeeded."
+open: models/marts/fct_orders.sql
+files:
+  models/marts/fct_orders.sql: |
+    select o.order_id, o.customer_id, o.state, o.ordered_at, t.items, t.order_total
+    from {{ ref('stg_orders') }} o
+    join {{ ref('int_order_totals') }} t using (order_id)
+setup: [dbt build]
+try: [cat target/run_results.json, dbt retry]
+checks:
+  - {label: You resumed with dbt retry, ran: '^dbt retry'}
+  - {label: Only the failed and skipped models ran, ran: '^dbt retry', out: 'PASS=3 .*TOTAL=3'}
+  - {label: The marts are complete, sql: "select count(*) from fct_orders", equals: [[30]]}
+hints: ["stg_orders shows you the real column name.", "daily_revenue and dim_customers need status in fct_orders.", "dbt retry reads target/run_results.json."]
+takeaway: retry reruns the last command from its failed and skipped nodes, using run_results.json. If the last run succeeded, there's nothing to retry.
+docs: https://docs.getdbt.com/reference/commands/retry
+solution:
+  files:
+    models/marts/fct_orders.sql: |
+      select o.order_id, o.customer_id, o.status, o.ordered_at, t.items, t.order_total
+      from {{ ref('stg_orders') }} o
+      join {{ ref('int_order_totals') }} t using (order_id)
+  commands: [dbt retry]

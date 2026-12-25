@@ -1,0 +1,28 @@
+title: Extract a macro
+topic: 1
+brief: "Two models convert cents to a price with the same expression. Move it into a macro named `cents_to_price` that takes a column name, and use it in both."
+open: macros/cents_to_price.sql
+files:
+  macros/cents_to_price.sql: ""
+  models/marts/price_list.sql: |
+    select id as product_id, price_cents / 100.0 as price, price_cents * 0.9 / 100.0 as member_price
+    from {{ source('shop', 'products') }}
+try: [dbt compile --select stg_products, dbt run --select stg_products price_list]
+checks:
+  - {label: The macro exists, node: macro.roastery.cents_to_price}
+  - {label: stg_products uses it, node: model.roastery.stg_products, path: depends_on.macros, includes: macro.roastery.cents_to_price}
+  - {label: price_list uses it, node: model.roastery.price_list, path: depends_on.macros, includes: macro.roastery.cents_to_price}
+  - {label: Both models run, cmd: run --select stg_products price_list}
+  - {label: Prices are unchanged, sql: "select sum(price), round(sum(member_price), 2) from price_list", equals: [[136.5, 122.85]]}
+hints: ["{% macro cents_to_price(column) %} ... {% endmacro %}", "Pass the column as a string: {{ cents_to_price('price_cents') }}."]
+takeaway: Macro arguments are Jinja values, not SQL. Quote the column name when you call the macro, and don't nest curly braces.
+docs: https://docs.getdbt.com/docs/build/jinja-macros
+solution:
+  files:
+    macros/cents_to_price.sql: "{% macro cents_to_price(column) %}{{ column }} / 100.0{% endmacro %}\n"
+    models/staging/stg_products.sql: |
+      select id as product_id, name as product_name, category, {{ cents_to_price('price_cents') }} as price
+      from {{ source('shop', 'products') }}
+    models/marts/price_list.sql: |
+      select id as product_id, {{ cents_to_price('price_cents') }} as price, {{ cents_to_price('price_cents * 0.9') }} as member_price
+      from {{ source('shop', 'products') }}

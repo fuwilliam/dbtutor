@@ -1,0 +1,26 @@
+title: Make a fact table incremental
+topic: 1
+brief: "Turn `fct_orders` into an incremental model that only processes rows loaded since the last run. Then run `dbt run-operation new_day` to simulate new data. Order 30 changes status, so it must be updated and not duplicated."
+open: models/marts/fct_orders.sql
+files: {}
+try: [dbt build, dbt run-operation new_day, dbt run --select +fct_orders, 'sql "select * from fct_orders where order_id >= 30"']
+checks:
+  - {label: fct_orders is incremental, node: model.roastery.fct_orders, path: config.materialized, equals: incremental}
+  - {label: It filters on incremental runs, file: models/marts/fct_orders.sql, has: 'is_incremental\s*\(\s*\)'}
+  - {label: You simulated a new day, ran: 'dbt run-operation new_day'}
+  - {label: '33 orders, no duplicates', sql: "select count(*), count(distinct order_id) from fct_orders", equals: [[33, 33]]}
+  - {label: Order 30 was updated, sql: "select status from fct_orders where order_id = 30", equals: [[refunded]]}
+hints: ["You need materialized='incremental' and a unique_key.", "You'll need loaded_at in the table so you can compare it with max(loaded_at) from {{ this }}.", "Already built the table without loaded_at? Run once with --full-refresh."]
+takeaway: Without a unique_key, dbt can only append, so late updates become duplicates. Filter on when a row was loaded, not when the event happened.
+docs: https://docs.getdbt.com/docs/build/incremental-models
+solution:
+  files:
+    models/marts/fct_orders.sql: |
+      {{ config(materialized='incremental', unique_key='order_id') }}
+      select o.order_id, o.customer_id, o.status, o.ordered_at, o.loaded_at, t.items, t.order_total
+      from {{ ref('stg_orders') }} o
+      join {{ ref('int_order_totals') }} t using (order_id)
+      {% if is_incremental() %}
+      where o.loaded_at > (select max(loaded_at) from {{ this }})
+      {% endif %}
+  commands: [dbt build, dbt run-operation new_day, dbt run]

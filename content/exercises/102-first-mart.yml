@@ -1,0 +1,26 @@
+title: Build a mart from staging
+topic: 1
+brief: "Create `product_sales` with one row per product: `product_id`, `product_name`, `units` and `revenue`. Build it from staging models, never from raw tables."
+open: models/marts/product_sales.sql
+files:
+  models/marts/product_sales.sql: |
+    -- one row per product: product_id, product_name, units, revenue
+    select 1 as product_id
+try: [dbt show --select stg_order_items, dbt run --select +product_sales, 'sql "select * from product_sales"']
+checks:
+  - {label: Uses stg_products, node: model.roastery.product_sales, path: depends_on.nodes, includes: model.roastery.stg_products}
+  - {label: Uses stg_order_items, node: model.roastery.product_sales, path: depends_on.nodes, includes: model.roastery.stg_order_items}
+  - {label: It runs, cmd: run --select +product_sales}
+  - label: Units and revenue are right for every product
+    sql: "select count(*) from (select p.id, sum(i.quantity) u, round(sum(i.quantity * p.price_cents) / 100.0, 2) r from raw.products p join raw.order_items i on i.product_id = p.id group by 1) x join product_sales s on s.product_id = x.id and s.units = x.u and round(s.revenue, 2) = x.r"
+    equals: [[6]]
+hints: ["Join stg_order_items to stg_products on product_id.", "revenue is sum(quantity * price)."]
+takeaway: Only staging models should touch sources. Everything downstream uses ref(), so a change to raw data is fixed in one place.
+docs: https://docs.getdbt.com/best-practices/how-we-structure/4-marts
+solution:
+  files:
+    models/marts/product_sales.sql: |
+      select p.product_id, p.product_name, sum(i.quantity) as units, sum(i.quantity * p.price) as revenue
+      from {{ ref('stg_order_items') }} i
+      join {{ ref('stg_products') }} p using (product_id)
+      group by 1, 2

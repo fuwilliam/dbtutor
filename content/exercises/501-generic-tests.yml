@@ -1,0 +1,34 @@
+title: Test assumptions with built-in tests
+topic: 5
+brief: "On `fct_orders`, test that `status` is only ever `completed`, `shipped` or `cancelled`, and that every `customer_id` exists in `stg_customers`."
+open: models/marts/_marts.yml
+files:
+  models/marts/_marts.yml: |
+    models:
+      - name: fct_orders
+        columns:
+          - name: status
+          - name: customer_id
+try: [dbt build --select +fct_orders, dbt test --select fct_orders]
+checks:
+  - {label: status has an accepted_values test, node: 'test\.roastery\.accepted_values_fct_orders_status.*'}
+  - {label: customer_id has a relationships test, node: 'test\.roastery\.relationships_fct_orders_customer_id.*'}
+  - {label: Both pass, cmd: build --select +fct_orders stg_customers, out: 'ERROR=0'}
+  - {label: The allowed values are right, node: 'test\.roastery\.accepted_values_fct_orders_status.*', path: test_metadata.kwargs.values, equals: [completed, shipped, cancelled]}
+hints: ["The four built-in tests are unique, not_null, accepted_values and relationships.", "Put test inputs under arguments: values for one, to and field for the other.", "List the statuses in the order given in the brief."]
+takeaway: relationships checks that values exist in the parent. It ignores nulls, so pair it with not_null when the key is required.
+docs: https://docs.getdbt.com/docs/build/data-tests
+solution:
+  files:
+    models/marts/_marts.yml: |
+      models:
+        - name: fct_orders
+          columns:
+            - name: status
+              data_tests:
+                - accepted_values:
+                    arguments: {values: [completed, shipped, cancelled]}
+            - name: customer_id
+              data_tests:
+                - relationships:
+                    arguments: {to: ref('stg_customers'), field: customer_id}

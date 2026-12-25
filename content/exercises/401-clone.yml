@@ -1,0 +1,16 @@
+title: Clone production into dev
+topic: 4
+brief: "Production has already been built in the `prod` schema, and its artifacts are in `prod_state/`. Your dev schema is empty. Fill dev from production without rebuilding any models."
+open: models/marts/fct_orders.sql
+files: {}
+setup: [dbt build --target prod, cp -r target prod_state, rm -r target]
+try: [ls prod_state, dbt clone --help, 'sql "select table_schema, table_name, table_type from information_schema.tables where table_schema in (''main'', ''prod'') order by 1, 2"']
+checks:
+  - {label: You ran dbt clone, ran: '^dbt clone\b.*--state'}
+  - {label: fct_orders is queryable in dev, sql: "select count(*) from main.fct_orders", equals: [[30]]}
+  - {label: All 3 marts are in dev, sql: "select count(*) from information_schema.tables where table_schema = 'main' and table_name in ('fct_orders', 'dim_customers', 'daily_revenue')", equals: [[3]]}
+hints: ["clone needs to know what production looks like, so pass it a --state folder.", "dbt clone --state prod_state"]
+takeaway: On platforms with zero-copy cloning, clone makes real tables at almost no cost. Elsewhere, including DuckDB here, it creates views that point at production.
+docs: https://docs.getdbt.com/reference/commands/clone
+solution:
+  commands: [dbt clone --state prod_state]

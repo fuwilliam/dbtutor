@@ -1,0 +1,52 @@
+title: Stop bad data from spreading
+topic: 4
+brief: "Bad data reached the marts. Order 7 has no customer. Add a `not_null` test on `stg_orders.customer_id` so `dbt build` stops before `fct_orders`. The `city` test is only informational, so it should warn and not block anything."
+open: models/staging/_staging.yml
+files:
+  raw/orders_patch.md: "Order 7 was loaded without a customer.\n"
+  macros/break_orders.sql: |
+    {% macro break_orders() %}{% do run_query("update raw.orders set customer_id = null where id = 7") %}{% endmacro %}
+  models/staging/_staging.yml: |
+    models:
+      - name: stg_customers
+        columns:
+          - name: customer_id
+            data_tests: [unique, not_null]
+          - name: city
+            data_tests:
+              - accepted_values:
+                  arguments:
+                    values: [Lisbon, Porto, Faro]
+      - name: stg_orders
+        columns:
+          - name: order_id
+            data_tests: [unique, not_null]
+setup: [dbt run-operation break_orders]
+try: [dbt build, dbt test --select stg_orders]
+checks:
+  - {label: dbt build now skips fct_orders, cmd: build, ok: false, out: 'SKIP relation main\.fct_orders'}
+  - {label: The customer_id test is what fails, cmd: test --select stg_orders, ok: false, out: 'FAIL 1 not_null_stg_orders_customer_id'}
+  - {label: The city test only warns, cmd: test --select stg_customers, out: 'WARN 1 accepted_values_stg_customers_city'}
+hints: ["Add customer_id under stg_orders with data_tests: [not_null].", "Set config: {severity: warn} on the accepted_values test."]
+takeaway: dbt build tests each node before building its children, so a failed test skips everything downstream. A warning doesn't. With dbt run then dbt test, bad data is already in the marts.
+docs: https://docs.getdbt.com/reference/resource-configs/severity
+solution:
+  files:
+    models/staging/_staging.yml: |
+      models:
+        - name: stg_customers
+          columns:
+            - name: customer_id
+              data_tests: [unique, not_null]
+            - name: city
+              data_tests:
+                - accepted_values:
+                    arguments:
+                      values: [Lisbon, Porto, Faro]
+                    config: {severity: warn}
+        - name: stg_orders
+          columns:
+            - name: order_id
+              data_tests: [unique, not_null]
+            - name: customer_id
+              data_tests: [not_null]

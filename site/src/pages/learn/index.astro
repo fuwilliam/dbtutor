@@ -1,0 +1,5 @@
+---
+import Base from '../../layouts/Base.astro'; import ExerciseList from '../../components/ExerciseList'; import { exercises } from '../../lib/content';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Base title="Exercises"><h1>Exercises</h1><p class="lede">Each one is a small dbt project with a problem to fix. They follow the seven official exam topics.</p><ExerciseList client:load base={base} items={exercises.map(({ id, title, topic }) => ({ id, title, topic }))} /></Base>

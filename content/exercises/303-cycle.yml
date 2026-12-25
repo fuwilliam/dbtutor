@@ -1,0 +1,29 @@
+title: Break a dependency cycle
+topic: 3
+brief: "Someone wanted order totals to skip cancelled orders, and now dbt reports a cycle. Remove the cycle but keep the filter."
+open: models/intermediate/int_order_totals.sql
+files:
+  models/intermediate/int_order_totals.sql: |
+    select i.order_id, sum(i.quantity) as items, sum(i.quantity * p.price) as order_total
+    from {{ ref('stg_order_items') }} i
+    join {{ ref('stg_products') }} p using (product_id)
+    join {{ ref('fct_orders') }} o using (order_id)
+    where o.status != 'cancelled'
+    group by 1
+try: [dbt ls, dbt build]
+checks:
+  - {label: The project builds, cmd: build}
+  - {label: Totals use stg_orders, node: model.roastery.int_order_totals, path: depends_on.nodes, includes: model.roastery.stg_orders}
+  - {label: Cancelled orders are gone, sql: "select count(*) from fct_orders where status = 'cancelled'", equals: [[0]]}
+hints: ["The error names the models in the loop.", "status already exists further upstream."]
+takeaway: The D and A in DAG mean directed and acyclic. Fix a cycle by getting the column from further upstream, not by hard-coding a table name.
+docs: https://docs.getdbt.com/reference/dbt-jinja-functions/ref
+solution:
+  files:
+    models/intermediate/int_order_totals.sql: |
+      select i.order_id, sum(i.quantity) as items, sum(i.quantity * p.price) as order_total
+      from {{ ref('stg_order_items') }} i
+      join {{ ref('stg_products') }} p using (product_id)
+      join {{ ref('stg_orders') }} o using (order_id)
+      where o.status != 'cancelled'
+      group by 1

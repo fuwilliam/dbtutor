@@ -1,0 +1,46 @@
+title: Enforce a contract
+topic: 2
+brief: "Other teams depend on `dim_customers`. Enforce a contract on it, with a `not_null` constraint on `customer_id`. Run it, read the mismatch dbt reports, and fix the YAML and SQL until it builds. `lifetime_value` must be `decimal(10,2)`."
+open: models/marts/_marts.yml
+files:
+  models/marts/_marts.yml: |
+    models:
+      - name: dim_customers
+        columns:
+          - name: customer_id
+            data_type: bigint
+          - name: customer_name
+            data_type: varchar
+          - name: orders
+            data_type: bigint
+          - name: lifetime_value
+            data_type: decimal(10,2)
+try: [dbt run --select +dim_customers, dbt build --select +dim_customers]
+checks:
+  - {label: The contract is enforced, node: model.roastery.dim_customers, path: config.contract.enforced, equals: true}
+  - {label: customer_id has a not_null constraint, node: model.roastery.dim_customers, path: columns.customer_id.constraints.0.type, equals: not_null}
+  - {label: lifetime_value is still decimal in the contract, node: model.roastery.dim_customers, path: columns.lifetime_value.data_type, equals: "decimal(10,2)"}
+  - {label: The model builds, cmd: run --select +dim_customers}
+hints: ["Add config: {contract: {enforced: true}} to the model.", "The contract must list every column the model returns. One is missing.", "Cast lifetime_value in the SQL to match."]
+takeaway: A contract checks column names and types before the table is built. Constraints are enforced by the warehouse as data is written, and support varies by platform. Tests run afterwards.
+docs: https://docs.getdbt.com/docs/mesh/govern/model-contracts
+solution:
+  files:
+    models/marts/_marts.yml: |
+      models:
+        - name: dim_customers
+          config: {contract: {enforced: true}}
+          columns:
+            - name: customer_id
+              data_type: bigint
+              constraints: [{type: not_null}]
+            - {name: customer_name, data_type: varchar}
+            - {name: city, data_type: varchar}
+            - {name: orders, data_type: bigint}
+            - {name: lifetime_value, data_type: "decimal(10,2)"}
+    models/marts/dim_customers.sql: |
+      select c.customer_id, c.customer_name, c.city, count(o.order_id) as orders,
+        cast(coalesce(sum(o.order_total), 0) as decimal(10,2)) as lifetime_value
+      from {{ ref('stg_customers') }} c
+      left join {{ ref('fct_orders') }} o using (customer_id)
+      group by 1, 2, 3

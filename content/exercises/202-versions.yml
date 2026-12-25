@@ -1,0 +1,36 @@
+title: Ship a breaking change safely
+topic: 2
+brief: "You want to drop `items` from `fct_orders` without breaking anyone. Publish version 2 without that column in `fct_orders_v2.sql`, make it the latest, and give version 1 a `deprecation_date`."
+open: models/marts/_marts.yml
+files:
+  models/marts/_marts.yml: |
+    models:
+      - name: fct_orders
+        # latest_version and versions go here
+try: [dbt ls --select fct_orders, dbt build, dbt ls --select version:latest]
+checks:
+  - {label: Version 1 exists, node: model.roastery.fct_orders.v1}
+  - {label: Version 2 exists, node: model.roastery.fct_orders.v2}
+  - {label: Version 2 is the latest, node: model.roastery.fct_orders.v2, path: latest_version, equals: 2}
+  - {label: Version 1 has a deprecation date, node: model.roastery.fct_orders.v1, path: deprecation_date}
+  - {label: An unpinned ref now uses version 2, node: model.roastery.dim_customers, path: depends_on.nodes, includes: model.roastery.fct_orders.v2}
+  - {label: Everything builds, cmd: build}
+  - {label: Version 2 has no items column, sql: "select count(*) from information_schema.columns where table_schema = 'main' and table_name = 'fct_orders_v2' and column_name = 'items'", equals: [[0]]}
+hints: ["versions is a list of {v: 1} and {v: 2}, next to latest_version: 2.", "Version 1 can keep its file: defined_in: fct_orders.", "deprecation_date goes on the version entry."]
+takeaway: ref('model') resolves to latest_version, and ref('model', v=1) pins one. If you don't set latest_version, dbt uses the highest version.
+docs: https://docs.getdbt.com/docs/mesh/govern/model-versions
+solution:
+  files:
+    models/marts/_marts.yml: |
+      models:
+        - name: fct_orders
+          latest_version: 2
+          versions:
+            - v: 1
+              defined_in: fct_orders
+              deprecation_date: 2099-01-01
+            - v: 2
+    models/marts/fct_orders_v2.sql: |
+      select o.order_id, o.customer_id, o.status, o.ordered_at, t.order_total
+      from {{ ref('stg_orders') }} o
+      join {{ ref('int_order_totals') }} t using (order_id)

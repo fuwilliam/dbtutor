@@ -1,0 +1,31 @@
+title: Catch a stale source
+topic: 6
+brief: "The `orders` feed stopped months ago and nobody noticed. Add freshness rules to that one table using `loaded_at`: warn after 12 hours, error after 1 day. Then check it."
+open: models/staging/_sources.yml
+files: {}
+try: [dbt source freshness, dbt build]
+checks:
+  - {label: Freshness uses loaded_at, node: source.roastery.shop.orders, path: loaded_at_field, equals: loaded_at}
+  - {label: Warns after 12 hours, node: source.roastery.shop.orders, path: freshness.warn_after, equals: {count: 12, period: hour}}
+  - {label: Errors after 1 day, node: source.roastery.shop.orders, path: freshness.error_after, equals: {count: 1, period: day}}
+  - {label: dbt reports the feed as stale, ran: '^dbt source freshness', ok: null, out: 'ERROR STALE freshness of shop\.orders'}
+hints: ["On the orders table, add config with loaded_at_field and freshness.", "freshness takes warn_after and error_after, each with count and period."]
+takeaway: dbt build doesn't check freshness. It is a separate command, so schedule it on its own or run it as the first step of a job.
+docs: https://docs.getdbt.com/reference/resource-configs/freshness
+solution:
+  files:
+    models/staging/_sources.yml: |
+      sources:
+        - name: shop
+          schema: raw
+          tables:
+            - name: customers
+            - name: products
+            - name: orders
+              config:
+                loaded_at_field: loaded_at
+                freshness:
+                  warn_after: {count: 12, period: hour}
+                  error_after: {count: 1, period: day}
+            - name: order_items
+  commands: [dbt source freshness]

@@ -1,0 +1,5 @@
+---
+import Base from '../layouts/Base.astro'; import Rewards from '../components/Rewards'; import { counts } from '../lib/content'; import { POINTS } from '../lib/rewards';
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+<Base title="Progress"><h1>Progress</h1><p class="lede">An exercise is worth {POINTS.exercise} points and a correct answer {POINTS.question}, once each. Your progress is saved in this browser.</p><Rewards client:only="preact" counts={counts} base={base} /></Base>

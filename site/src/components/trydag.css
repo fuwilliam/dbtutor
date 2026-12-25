@@ -1,0 +1,14 @@
+.trydag { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
+.td-top { display: flex; align-items: center; gap: .5rem 1.25rem; padding: .7rem 1.1rem; border-bottom: 1px solid var(--line); }
+.td-cmd { flex: 1; min-width: 0; display: flex; align-items: center; gap: .6rem; font: 15px var(--mono); color: var(--dim); }
+.td-cmd span { white-space: nowrap; }
+.td-cmd input { flex: 1; min-width: 0; font: 500 15px var(--mono); padding: .45rem .7rem; background: var(--sunk); border-color: transparent; }
+.td-said { margin: 0; font-size: .875rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.td-graph { overflow-x: auto; padding: 2rem 1.5rem; background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 20px 20px; }
+.td-graph svg { width: 100%; min-width: 760px; display: block; }
+.td-graph path { fill: none; stroke: var(--line-strong); stroke-width: 1.5; transition: stroke .18s; } .td-graph path.on { stroke: var(--accent); stroke-width: 2; }
+.td-graph rect { fill: var(--panel); stroke: var(--line-strong); transition: fill .18s, stroke .18s; } .td-graph text { font: 13px var(--mono); fill: var(--dim); transition: fill .18s; }
+.td-graph g.on rect { fill: var(--accent); stroke: var(--accent); } .td-graph g.on text { fill: var(--on-accent); }
+.td-ideas { display: flex; flex-wrap: wrap; gap: .4rem; padding: .8rem 1.1rem; border-top: 1px solid var(--line); }
+.td-ideas button { font: 13px var(--mono); padding: .35rem .65rem; border-color: transparent; background: var(--sunk); } .td-ideas [aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 640px) { .td-top { flex-direction: column; align-items: stretch; } .td-graph { padding: 1.25rem 1rem; } .td-cmd input { font-size: 16px; } }
