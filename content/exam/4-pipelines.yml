@@ -1,0 +1,63 @@
+- id: x401
+  type: mc
+  section: speed
+  q: "`a` takes 5 minutes and feeds `b` (10 minutes) and `c` (12 minutes). Both feed `d`, which takes 5. You run with four threads and cut `c` to 6 minutes. How long does the run take now?"
+  a: 20 minutes
+  x: [16 minutes, 22 minutes, 26 minutes]
+  why: "`b` and `c` run side by side, so the slower one counts: 5 + 10 + 5. The run used to take 22 minutes, and now `b` is the one that holds it up."
+  docs: /docs/running-a-dbt-project/using-threads
+- id: x402
+  type: mc
+  section: failures
+  q: "One job builds `tag:hourly` every hour. Another runs `dbt build` on the whole project at 02:00 and takes 90 minutes. Around that time, both jobs sometimes write to the same table and one of them fails. What's the simplest fix?"
+  a: "Run the nightly job with `--exclude tag:hourly`, so that only one job builds each table"
+  x: ["Run the nightly job with `--fail-fast`, so that it stops before it reaches a table in use", "Give the hourly job more threads, so that it finishes before the nightly job gets to its tables", "Add `dbt retry` to the hourly job, so that it waits until the nightly job has released the table"]
+  why: "The hourly job already keeps those models up to date. dbt doesn't know about other jobs: `--fail-fast` reacts to a failure, and a retry doesn't wait for anything."
+  docs: /reference/node-selection/exclude
+- id: x403
+  type: mc
+  section: failures
+  q: "This `dbt build` ran in production. You fix the SQL of `stg_payments` and deploy it. What's the cheapest command that brings everything up to date?"
+  code: |-
+    1 of 6 OK created sql table model prod.stg_orders
+    2 of 6 ERROR creating sql table model prod.stg_payments
+    3 of 6 OK created sql table model prod.dim_customers
+    4 of 6 SKIP relation prod.fct_payments
+    5 of 6 OK created sql table model prod.fct_orders
+    6 of 6 SKIP relation prod.finance_report
+  a: "`dbt retry`, because it runs the failed model and the two that were skipped"
+  x: ["`dbt build --select stg_payments`, because the skipped models run by themselves afterwards", "`dbt build --select +stg_payments`, because the plus adds the models that depend on it", "`dbt build --fail-fast`, because it continues from the first error of the last run"]
+  why: "Three models are out of date: the failed one and its two skipped children. `stg_payments+` would also work, but the plus has to be behind the name. `--fail-fast` starts from the beginning."
+  docs: /reference/commands/retry
+- id: x404
+  type: build
+  section: failures
+  q: "A bug in `fct_orders` is live in production. Order the steps to ship a fix."
+  steps: ["Create a branch from main", "Fix the model and build it in your dev schema", "Open a pull request and let CI run", "Merge into main", "Run the production job"]
+  extra: ["Correct the production table by hand"]
+  why: "Production runs what's on main, so a fix only counts once it's merged. Changes made by hand are lost at the next build."
+  docs: /docs/deploy/continuous-integration
+- id: x405
+  type: mc
+  section: failures
+  q: "During the nightly `dbt build`, a unit test on the table model `fct_orders` fails. What do people see when they query `fct_orders` in the morning?"
+  a: "Yesterday's data, because the model wasn't rebuilt"
+  x: ["Today's data, because unit tests run after the build", "No table, because dbt drops models that fail", "The rows that the unit test expected"]
+  why: "Unit tests run before their model. When one fails, dbt skips the model, and the existing table stays as it was."
+  docs: /docs/build/unit-tests
+  try: {setup: [dbt build], files_after: {models/marts/_u.yml: "unit_tests:\n  - name: wrong_on_purpose\n    model: daily_revenue\n    given:\n      - input: ref('fct_orders')\n        rows: [{order_id: 1, status: completed, ordered_at: 2026-01-01, order_total: 10}]\n    expect:\n      rows: [{orders: 99}]\n"}, run: [{cmd: dbt build --select daily_revenue, out: "SKIP=1"}, {cmd: 'sql "select count(*) > 0 as still_there from daily_revenue"', out: "True"}]}
+- id: x406
+  type: fill
+  section: speed
+  q: "You want to use 16 threads for a single large backfill, without editing `profiles.yml`. Complete the command: `dbt run --select fct_events ___ 16`"
+  accept: ["--threads"]
+  why: "The flag beats the profile for that one command."
+  docs: /docs/running-a-dbt-project/using-threads
+- id: x407
+  type: mc
+  section: clone
+  q: "On Snowflake, testers need a copy of 40 production tables. They'll delete and change rows, and production must not notice. What fits best?"
+  a: "`dbt clone`, because each copy is separate and only changed data takes extra storage"
+  x: ["`dbt clone`, but with a warning that changes to a copy also show up in production", "`dbt build --defer`, because it creates temporary copies of the production tables", "`dbt build --empty`, because it copies the tables and leaves the originals alone"]
+  why: "Snowflake makes zero-copy clones: they share storage with the original until one side changes. Defer reads the production tables and copies nothing. On platforms without cloning, dbt creates views instead."
+  docs: /reference/commands/clone

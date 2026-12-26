@@ -98,3 +98,25 @@
   docs: /guides/debug-errors
   exercises: [compiled-sql]
   questions: [d08, d22, d28, d29]
+- id: git
+  title: Git for a dbt project
+  text: |
+    Each change gets its own branch. You build it in your dev schema, push it, and open a pull request. CI tests it, and production runs what's on `main`.
+
+    While you work, `main` moves on. Bring its changes into your branch before you merge, then build again. Your change can be fine on its own and still break with theirs.
+
+    A merge conflict means two branches changed the same lines. Git marks both versions in the file. Keep what you need, delete the marker lines, and commit.
+  lang: sh
+  code: |
+    git switch -c fix-order-total     # new branch
+    git add models/ && git commit -m "Fix order total"
+    git pull origin main              # bring in what others merged
+    dbt build --select stg_orders+    # check it still works
+    git push -u origin fix-order-total
+  table:
+    head: [Command, Does]
+    rows: [["`git fetch`", "Downloads new commits, your files stay the same"], ["`git pull`", "Fetches, then combines with your branch"], ["`git merge main`", Combines your local main with your branch], ["`git push`", Sends your commits to the remote], ["`git revert`", Undoes a commit with a new one]]
+  trap: "In a conflict during a merge, `HEAD` is your own branch, not `main`."
+  docs: /docs/platform/git/version-control-basics
+  exercises: []
+  questions: [d30, d31, d32, d33]

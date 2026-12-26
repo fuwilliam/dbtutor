@@ -1,6 +1,8 @@
 export type Topic = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export interface Question {
   id: string; topic: Topic; type: 'mc' | 'domc' | 'fill' | 'match' | 'hotspot' | 'build'; q: string; why: string; docs: string;
+  /** Exam questions only: the study section to read after a miss. */
+  section?: string;
   a?: string | string[]; x?: string[]; accept?: string[]; pairs?: [string, string][]; code?: string; line?: number; steps?: string[]; extra?: string[];
   try?: { files?: Record<string, string>; setup?: string[]; files_after?: Record<string, string>; run: { cmd: string; out: string }[] };
 }

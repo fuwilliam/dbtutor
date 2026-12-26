@@ -14,6 +14,7 @@ export default function Question({ q, onAnswer, compact, seed: given, value, onV
   return (
     <article class={`q q-${q.type} ${compact ? 'compact' : ''}`}>
       <h2><Text>{q.q}</Text></h2>
+      {q.code && q.type !== 'hotspot' && <pre class="q-given" tabIndex={0}>{q.code}</pre>}
       {q.type === 'mc' && <div class="q-opts" role="radiogroup" aria-label="Answers">{opts.map((o) => <button key={o} role="radio" aria-checked={v === o} disabled={shown} class={mark(keys.includes(o), v === o)} onClick={() => set(o)}><span><Text>{o}</Text></span></button>)}</div>}
       {q.type === 'domc' && (() => { const said = (v as boolean[]) ?? [], state = domcState(q, opts, said), i = state === 'open' ? said.length : said.length - 1;
         return <div class="q-domc"><p class="dim">Options appear one at a time. You can't go back.</p>{said.slice(0, i).map((_, k) => <p key={k} class="past">{opts[k]} <span>No</span></p>)}{(state === 'open' || shown) && opts[i] !== undefined && <div class="now"><p><Text>{opts[i]}</Text></p>{state === 'open' ? <div class="row"><button onClick={() => set([...said, true])}>Yes, this is correct</button><button onClick={() => set([...said, false])}>No, not this one</button></div> : <p class="dim">You said {said[i] ? 'yes' : 'no'}.</p>}</div>}{state !== 'open' && !shown && <p>Answer recorded.</p>}{shown && <p>Correct answer: <strong>{keys[0]}</strong></p>}</div>; })()}

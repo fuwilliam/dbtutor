@@ -1,0 +1,200 @@
+# Mock exam only. Same fields as content/questions, plus section: the study section to read after a miss.
+- id: x101
+  type: mc
+  section: incremental
+  q: "On Snowflake, `fct_orders` merges on `order_id`. One morning it fails with `Duplicate row detected during DML action`. The new batch holds two updates of the same order. What fixes it for good?"
+  a: "Keep only the latest row per order in the model's SQL, because a merge needs one new row per key"
+  x: ["Run the model once with `--full-refresh`, because the duplicates are left over in the existing table", "Add a `unique` test on `order_id`, because `dbt build` runs it before the merge and drops the repeated rows", "Switch the incremental strategy to `append`, because it skips rows whose key is already in the table"]
+  why: "A merge fails when two new rows match the same key. A full refresh would load both rows, and so would append. A test only reports rows, and it runs after the build."
+  docs: /docs/build/incremental-models
+- id: x102
+  type: mc
+  section: incremental
+  q: "`fct_orders` is incremental with `on_schema_change: append_new_columns`. You add a `discount` column and deploy. The next morning the column is there, but it's null for all of last month's orders. What do you do?"
+  a: "Run the model once with `--full-refresh`, because adding a column doesn't fill in existing rows"
+  x: ["Change the setting to `sync_all_columns`, because it also fills new columns for existing rows", "Run `dbt retry`, because the rows from last month were skipped when the column was added", "Add `discount` to the `unique_key`, so that the next merge finds last month's orders and updates them"]
+  why: "No `on_schema_change` option fills in old rows. Only rows that pass the incremental filter get a value, so the history has to be rebuilt."
+  docs: /docs/build/incremental-models
+- id: x103
+  type: mc
+  section: selectors
+  q: "You changed `stg_orders` and `stg_products`. You want to rebuild only the models that depend on both of them. Which command does that?"
+  a: "dbt run --select stg_orders+,stg_products+"
+  x: ["dbt run --select stg_orders+ stg_products+", "dbt run --select +stg_orders,+stg_products", "dbt run --select @stg_orders @stg_products"]
+  why: "The comma keeps only what both sides share. With a space you'd get everything downstream of either one."
+  docs: /reference/node-selection/set-operators
+  try: {run: [{cmd: "dbt ls --resource-type model --select stg_orders+,stg_products+", out: "(?s)^(?!.*(int_order_totals|stg_)).*fct_orders"}]}
+- id: x104
+  type: fill
+  section: selectors
+  q: "`daily_revenue` looks wrong. You want to rebuild it with its parents and grandparents, but nothing further up. Complete the command: `dbt build --select ___`"
+  accept: ["2+daily_revenue"]
+  why: "The number before the plus says how many levels of parents to include."
+  docs: /reference/node-selection/graph-operators
+  try: {run: [{cmd: "dbt ls --resource-type model --select 2+daily_revenue", out: "(?s)^(?!.*stg_products).*stg_orders"}]}
+- id: x105
+  type: mc
+  section: config
+  q: "Models with `schema: finance` land in `analytics_finance` in production. The team wants plain `finance` there, while developers keep their own prefix. What do you change?"
+  a: "Override the `generate_schema_name` macro, so that production uses the custom schema on its own"
+  x: ["Set `schema: finance` in the production profile, so that dbt sees the same name twice and uses it once", "Set `alias: finance` on the models, so that dbt leaves out the target schema when it names the table", "Write `+schema: finance` in `dbt_project.yml`, so that the plus sign replaces the target schema"]
+  why: "The macro joins the target schema and the custom one. Changing the profile would give `finance_finance`, an alias renames the table, and the plus sign only marks the key as a config."
+  docs: /docs/build/custom-schemas
+- id: x106
+  type: match
+  section: config
+  q: "Match each need to the Jinja you'd use."
+  pairs: [["A password that must stay out of the repo", "env_var()"], ["A threshold set in the project that one run can change", "var()"], ["Different logic in dev and production", "target.name"], ["The newest date already in the model's own table", "this"]]
+  why: "`var()` reads project settings and `--vars`. `env_var()` reads the machine dbt runs on."
+  docs: /reference/dbt-jinja-functions
+- id: x107
+  type: hotspot
+  section: incremental
+  q: "This is `fct_orders.sql`. The first run worked, but every run since then has failed. Click the line to fix."
+  code: |-
+    {{ config(materialized='incremental', unique_key='order_id') }}
+
+    select order_id, status, loaded_at
+    from {{ ref('stg_orders') }}
+    {% if is_incremental() %}
+    where loaded_at > (select max(loaded_at) from {{ ref('fct_orders') }})
+    {% endif %}
+  line: 6
+  why: "A model can't ref itself. The first run skips the `if` block, so the mistake only shows once the table exists. Use `{{ this }}` for the model's own table."
+  docs: /reference/dbt-jinja-functions/this
+  try: {files: {models/marts/fct_orders.sql: "{{ config(materialized='incremental', unique_key='order_id') }}\n\nselect order_id, status, loaded_at\nfrom {{ ref('stg_orders') }}\n{% if is_incremental() %}\nwhere loaded_at > (select max(loaded_at) from {{ ref('fct_orders') }})\n{% endif %}\n"}, run: [{cmd: dbt run --select stg_orders fct_orders, out: "Done. PASS=2"}, {cmd: dbt run --select stg_orders fct_orders, out: "unable to infer all dependencies"}]}
+- id: x108
+  type: mc
+  section: microbatch
+  q: "A 30-day backfill of a microbatch model ends with `PARTIAL SUCCESS`: 28 batches worked and 2 hit a timeout. What's the cheapest way to finish?"
+  a: "Run `dbt retry`, which runs only the two batches that failed"
+  x: ["Run the same backfill again, which skips the batches that already worked", "Run the model with `--full-refresh`, which only fills the days that are missing", "Wait for the next normal run, which picks up any batch that failed before"]
+  why: "dbt records each batch separately, so a retry runs only those two. The same backfill would redo all 30. A normal run covers the current batch and the few before it that `lookback` allows."
+  docs: /docs/build/incremental-microbatch
+- id: x109
+  type: build
+  section: refs
+  q: "You take over a 400-line report query that reads raw tables. Order the steps to turn it into dbt models."
+  steps: ["Declare the raw tables as sources", "Move renames and casts into staging models", "Move the shared joins into intermediate models", "Build the mart on top of them", "Compare the mart with the old report"]
+  extra: ["Load the report's output as a seed"]
+  why: "Each layer refs the one before it, so you build from the raw data up. The old report is what you check the result against."
+  docs: /guides/refactoring-legacy-sql
+- id: x110
+  type: mc
+  section: snapshots
+  q: "Support changes a customer's plan directly in the database, and `updated_at` stays the same. What does this snapshot do on its next run, and what would you change?"
+  code: |-
+    snapshots:
+      - name: customers_snapshot
+        relation: ref('stg_customers')
+        config:
+          unique_key: customer_id
+          strategy: timestamp
+          updated_at: updated_at
+  a: "It misses the change. Use the `check` strategy with `check_cols: [plan]`"
+  x: ["It misses the change. Set `hard_deletes: new_record` so that every row is compared", "It overwrites the old plan. Use the `check` strategy with `check_cols: [plan]`", "It adds a row without a start date. Set `updated_at: dbt_valid_from` so that it's filled in"]
+  why: "The `timestamp` strategy only looks at `updated_at`. If you can't trust that column, `check` compares the columns you name. `hard_deletes` is about rows that disappear."
+  docs: /docs/build/snapshots
+- id: x111
+  type: mc
+  section: snapshots
+  q: "A report needs the city each customer lived in when they placed an order. `customers_snapshot` has the default columns. Besides `customer_id`, what do you join on?"
+  a: "ordered_at >= dbt_valid_from and ordered_at < coalesce(dbt_valid_to, '9999-12-31')"
+  x: ["ordered_at between dbt_valid_from and dbt_valid_to", "dbt_valid_to is null and ordered_at >= dbt_valid_from", "ordered_at = dbt_updated_at or dbt_valid_to is null"]
+  why: "The current version has a null `dbt_valid_to`, and `between` with a null is never true, so those orders would drop out. Filtering on null gives today's city, not the city back then."
+  docs: /docs/build/snapshots
+- id: x112
+  type: fill
+  section: snapshots
+  q: "Analysts keep forgetting that current snapshot rows have a null end date. Complete the config that gives them a far-off date instead: `___: \"to_date('9999-12-31')\"`"
+  accept: [dbt_valid_to_current]
+  why: "With `dbt_valid_to_current` set, new current rows get that date, and a simple `between` works."
+  docs: /reference/resource-configs/dbt_valid_to_current
+- id: x113
+  type: domc
+  section: seeds
+  q: "Production installs an internal dbt package from git. Which `revision` do you put in `packages.yml` so that every build uses the same code?"
+  a: [A release tag]
+  x: [The main branch, The newest feature branch, "HEAD"]
+  why: "A branch moves whenever someone pushes to it. A tag or a full commit hash stays put."
+  docs: /docs/build/packages
+- id: x114
+  type: mc
+  section: python-grants
+  q: "On Snowflake, this model runs out of memory. `fct_events` holds five years of data. Which change helps most?"
+  code: |-
+    from datetime import date, timedelta
+
+    def model(dbt, session):
+        events = dbt.ref("fct_events").to_pandas()
+        recent = events[events["EVENT_DATE"] >= date.today() - timedelta(days=7)]
+        return recent.groupby("USER_ID").size().reset_index(name="EVENTS")
+  a: "Filter the DataFrame first and convert the result, so that only a week of rows is loaded"
+  x: ["Materialize the model as a view, so that rows are only loaded when someone queries it", "Replace `dbt.ref()` with the table's full name, so that dbt doesn't load the table first", "Return `events` and filter it in a SQL model, so that the Python step has less work to do"]
+  why: "`dbt.ref()` returns a DataFrame that stays in the warehouse until you convert it. Here all five years go into memory before the filter runs. Python models can't be views."
+  docs: /docs/build/python-models
+- id: x115
+  type: mc
+  section: python-grants
+  q: "All marts let `reporter` read them, through `+grants` in `dbt_project.yml`. `fct_salaries` was built that way by mistake. What do you set on the model so the next run takes the access away?"
+  a: "grants: {select: []}"
+  x: ["grants: {}", "grants: {'+select': []}", "grants: {revoke: ['reporter']}"]
+  why: "An empty list replaces the folder's list, so dbt revokes what was there. An empty `grants` or a `+select` still inherits `reporter`."
+  docs: /reference/resource-configs/grants
+- id: x116
+  type: hotspot
+  section: microbatch
+  q: "dbt rejects this config. Click the line with the invalid value."
+  code: |-
+    {{ config(
+        materialized='incremental',
+        incremental_strategy='microbatch',
+        event_time='ordered_at',
+        batch_size='week',
+        begin='2026-01-01'
+    ) }}
+    select * from {{ ref('stg_orders') }}
+  line: 5
+  why: "`batch_size` can be hour, day, month or year. There are no weekly batches."
+  docs: /reference/resource-configs/batch-size
+  try: {files: {models/marts/weekly.sql: "{{ config(\n    materialized='incremental',\n    incremental_strategy='microbatch',\n    event_time='ordered_at',\n    batch_size='week',\n    begin='2026-01-01'\n) }}\nselect * from {{ ref('stg_orders') }}\n"}, run: [{cmd: dbt parse, out: "(?i)batch_size"}]}
+- id: x117
+  type: mc
+  section: commands
+  q: "CI runs `dbt build --empty`. A pull request that casts the text column `status` to an integer passes. In production the model fails, because one value is `n/a`. Why did CI miss it, and what would catch this kind of error?"
+  a: "The empty build had no values to cast. Also build with real rows in CI"
+  x: ["The empty build leaves out casts. Also run `dbt compile` in CI", "The empty build skips data tests. Add a `not_null` test on the column", "The empty build only parses the project. Use `dbt run --empty` instead"]
+  why: "An empty build sends the real SQL with zero input rows, so it finds missing columns but not bad values. It does run tests, and they pass because there are no rows. Compiling runs nothing."
+  docs: /docs/build/empty-flag
+  try: {files: {models/marts/status_no.sql: "{{ config(materialized='table') }}\nselect order_id, cast(status as integer) as status_no from {{ ref('stg_orders') }}\n"}, run: [{cmd: dbt build --empty --select stg_orders status_no, out: Completed successfully}, {cmd: dbt build --select stg_orders status_no, out: "(?i)conversion error"}]}
+- id: x118
+  type: mc
+  section: materializations
+  q: "`int_sessions` is ephemeral and has a heavy window function. Five marts ref it, and the warehouse bill shows the same work five times a night. What do you change?"
+  a: "Make `int_sessions` a table, so that the marts read a stored result"
+  x: ["Make `int_sessions` a view, so that the marts share one result", "Make the five marts views, so that the function no longer has to run", "Keep it ephemeral and use one thread, so that each mart reuses the last result"]
+  why: "Ephemeral SQL is pasted into every model that refs it. A view would also run the logic once per mart. A table does the work once."
+  docs: /docs/build/materializations
+- id: x119
+  type: domc
+  section: config
+  q: "This is `dbt_project.yml`. The file `models/marts/finance/fct_tax.sql` has no `config()` block, but its properties YAML sets `materialized: table`. How does dbt build `fct_tax`?"
+  code: |-
+    models:
+      roastery:
+        +materialized: view
+        marts:
+          finance:
+            +materialized: incremental
+  a: ["As a table, because its own YAML is closer to the model than the project file"]
+  x: ["As an incremental model, because the project file is read last", "As a view, because the first setting in the project file applies to every folder", "It doesn't, because dbt stops when two files set the same config"]
+  why: "The most specific setting wins: `config()` in the file, then the model's own YAML, then the project file. Inside the project file, the deepest folder wins."
+  docs: /reference/configs-and-properties
+  try: {files: {dbt_project.yml: "name: roastery\nversion: \"1.0.0\"\nconfig-version: 2\nprofile: roastery\nflags:\n  send_anonymous_usage_stats: false\nmodels:\n  roastery:\n    +materialized: view\n    marts:\n      finance:\n        +materialized: incremental\n", models/marts/finance/fct_tax.sql: "select 1 as id\n", models/marts/finance/_f.yml: "models:\n  - name: fct_tax\n    config: {materialized: table}\n"}, run: [{cmd: dbt run --select fct_tax, out: sql table model main.fct_tax}]}
+- id: x120
+  type: match
+  section: incremental
+  q: "Match each dataset to the incremental strategy that suits it best."
+  pairs: [["Log lines that arrive once and never change", "append"], ["Customers whose details change, each with a reliable ID", "merge"], ["Daily partitions on BigQuery, each recalculated as a whole", "insert_overwrite"], ["Years of events that must be backfilled and retried day by day", "microbatch"]]
+  why: "`append` never touches old rows. `merge` updates rows by key. `insert_overwrite` swaps whole partitions without looking at keys. `microbatch` splits the work into periods that can each be run again."
+  docs: /docs/build/incremental-strategy

@@ -1,0 +1,64 @@
+- id: x201
+  type: mc
+  section: versions
+  q: "`fct_orders` is public and has an enforced contract. Its `order_total` must change from whole cents to a decimal amount, and three other teams read it. How do you release this?"
+  a: "Add a version 2 with the new type, and keep version 1 until the teams have moved"
+  x: ["Change the SQL and the contract in one pull request, so that the contract still passes for the teams", "Remove the contract before you change the type, so that it no longer counts as a breaking change", "Set `access: private` on the model until the change is live, then make it public again"]
+  why: "A new type or meaning breaks the people who read the column, whether or not the contract passes. Two versions side by side let each team move when it's ready. Making the model private would break their refs at once."
+  docs: /docs/mesh/govern/model-versions
+- id: x202
+  type: mc
+  section: versions
+  q: "You add versions to the existing table model `dim_users`, without any alias. The warehouse now has `dim_users_v1` and `dim_users_v2`. A BI tool still queries `dim_users`. What does it get?"
+  a: "Old data, because dbt no longer updates that table"
+  x: ["The latest version, because dbt keeps a view under the old name", "Version 1, because dbt points the old name at the first version", "An error, because dbt drops the old table when it builds the new ones"]
+  why: "dbt builds the versions under new names and leaves the old table where it is. A view called `dim_users`, or an alias on one version, solves this."
+  docs: /docs/mesh/govern/model-versions
+- id: x203
+  type: mc
+  section: contracts
+  q: "This table is on Snowflake. After a bad load, `dbt build` passes, although two rows have the same `order_id`. Why, and what do you add?"
+  code: |-
+    models:
+      - name: fct_orders
+        config:
+          contract: {enforced: true}
+        columns:
+          - name: order_id
+            data_type: number
+            constraints:
+              - type: primary_key
+  a: "Snowflake doesn't enforce primary keys. Add a `unique` data test"
+  x: ["Contracts only check rows on the first build. Add `--full-refresh` to the job", "A primary key has to be set on the model. Move the constraint above `columns`", "Constraints only give a warning by default. Add `severity: error` to the constraint"]
+  why: "On Snowflake, `not_null` is the constraint that is enforced for standard tables. A primary key there is only information. A contract checks names and types, not values, so keep a data test for duplicates."
+  docs: /reference/resource-properties/constraints
+- id: x204
+  type: match
+  section: contracts
+  q: "`fct_orders` is a table on Postgres with an enforced contract. Match each situation to what `dbt build` does."
+  pairs: [["The SQL returns a column that isn't in the YAML", "Stops before it creates the table"], ["A column with a not_null constraint gets a null", "Fails while it writes the rows"], ["A column with a unique data test has duplicates", "Builds the table, then reports a failure"], ["The YAML lists the columns in another order", "Builds the table without errors"]]
+  why: "dbt compares the names and types first. The warehouse applies constraints as rows are written, and data tests query the finished table. Column order doesn't matter."
+  docs: /docs/mesh/govern/model-contracts
+- id: x205
+  type: domc
+  section: access
+  q: "`dim_products` is `public`. An analyst on another team gets `permission denied` when they query the table in the warehouse. What's missing?"
+  a: [A grant on the model]
+  x: [A contract on the model, A group for the analyst's team, A newer version of the model]
+  why: "Access decides who can use `ref()` in dbt. The warehouse has its own permissions, which the `grants` config sets."
+  docs: /reference/resource-configs/grants
+- id: x206
+  type: fill
+  section: contracts
+  q: "`fct_order_items` has one row per order and product. Complete the model-level constraint: `constraints: [{type: primary_key, ___: [order_id, product_id]}]`"
+  accept: [columns]
+  why: "A constraint on several columns goes on the model and lists them under `columns`. A constraint on one column can sit under that column."
+  docs: /reference/resource-properties/constraints
+- id: x207
+  type: build
+  section: contracts
+  q: "A table model on Postgres has an enforced contract and a `unique` data test. Order what `dbt build` does with it."
+  steps: ["Read the column names and types the SQL returns", "Compare them with the YAML", "Create the table with its types and constraints", "Insert the rows", "Run the unique data test"]
+  extra: ["Add missing columns to the YAML"]
+  why: "The contract is checked before anything is created, constraints apply while rows are written, and data tests look at the finished table."
+  docs: /docs/mesh/govern/model-contracts

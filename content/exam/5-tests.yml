@@ -1,0 +1,96 @@
+- id: x501
+  type: mc
+  section: custom-tests
+  q: "You put this test on `quantity`. It fails with thousands of rows, although all quantities are positive. What's wrong?"
+  code: |-
+    {% test not_negative(model, column_name) %}
+    select *
+    from {{ model }}
+    where {{ column_name }} >= 0
+    {% endtest %}
+  a: "It returns the good rows, but a test should return the bad ones"
+  x: ["It returns rows, but a test should return true or false", "It uses `model`, but a test has to name its table with `ref()`", "It has no `severity`, so every row it reads counts as a failure"]
+  why: "Every row a data test returns is a failure. The condition should be `< 0`. dbt fills in `model` and `column_name` from the YAML."
+  docs: /best-practices/writing-custom-generic-tests
+  try: {files: {tests/generic/not_negative.sql: "{% test not_negative(model, column_name) %}\nselect *\nfrom {{ model }}\nwhere {{ column_name }} >= 0\n{% endtest %}\n", models/staging/_q.yml: "models:\n  - name: stg_order_items\n    columns:\n      - name: quantity\n        data_tests: [not_negative]\n"}, run: [{cmd: dbt build --select stg_order_items, out: "FAIL \\d+ not_negative"}]}
+- id: x502
+  type: mc
+  section: test-config
+  q: "A test finds 30 bad rows. This is its config. What does dbt report?"
+  code: |-
+    data_tests:
+      - not_null:
+          config:
+            severity: warn
+            warn_if: ">0"
+            error_if: ">10"
+  a: "A warning, because `error_if` is ignored with this severity"
+  x: ["An error, because 30 is above the limit in `error_if`", "An error, because `error_if` is checked before the severity", "A warning and an error, because both limits are passed"]
+  why: "dbt only looks at `error_if` when the severity is `error`, which is the default. With `severity: warn`, bad rows only ever give a warning."
+  docs: /reference/resource-configs/severity
+  try: {files: {tests/thirty.sql: "{{ config(severity='warn', warn_if='>0', error_if='>10') }}\nselect * from {{ ref('stg_orders') }}\n"}, run: [{cmd: dbt build --select stg_orders, out: "WARN 30"}]}
+- id: x503
+  type: hotspot
+  section: unit-tests
+  q: "The model adds orders that are newer than the newest one in its table. This unit test of the incremental branch fails. Click the line that shouldn't be there."
+  code: |-
+    unit_tests:
+      - name: adds_only_new_orders
+        model: orders_log
+        overrides:
+          macros: {is_incremental: true}
+        given:
+          - input: ref('stg_orders')
+            rows:
+              - {order_id: 1, loaded_at: 2026-01-01}
+              - {order_id: 2, loaded_at: 2026-01-02}
+          - input: this
+            rows:
+              - {order_id: 1, loaded_at: 2026-01-01}
+        expect:
+          rows:
+            - {order_id: 1}
+            - {order_id: 2}
+  line: 16
+  why: "`expect` lists what the model's SQL returns, not what the table holds afterwards. Order 1 is already in the table, so only order 2 comes out."
+  docs: /docs/build/unit-tests
+  try: {files: {models/marts/orders_log.sql: "{{ config(materialized='incremental') }}\nselect order_id, loaded_at from {{ ref('stg_orders') }}\n{% if is_incremental() %}\nwhere loaded_at > (select max(loaded_at) from {{ this }})\n{% endif %}\n"}, setup: [dbt run --select stg_orders orders_log], files_after: {models/marts/_u.yml: "unit_tests:\n  - name: adds_only_new_orders\n    model: orders_log\n    overrides:\n      macros: {is_incremental: true}\n    given:\n      - input: ref('stg_orders')\n        rows:\n          - {order_id: 1, loaded_at: 2026-01-01}\n          - {order_id: 2, loaded_at: 2026-01-02}\n      - input: this\n        rows:\n          - {order_id: 1, loaded_at: 2026-01-01}\n    expect:\n      rows:\n        - {order_id: 1}\n        - {order_id: 2}\n"}, run: [{cmd: "dbt test --select orders_log,test_type:unit", out: "FAIL 1"}]}
+- id: x504
+  type: fill
+  section: data-tests
+  q: "`rating` is an integer, and the warehouse complains when `accepted_values` compares it with text. Complete the arguments: `{values: [1, 2, 3], ___: false}`"
+  accept: [quote]
+  why: "dbt puts quotes around the values unless you set `quote: false`."
+  docs: /reference/resource-properties/data-tests
+  try: {files: {models/staging/_q.yml: "models:\n  - name: stg_order_items\n    columns:\n      - name: quantity\n        data_tests:\n          - accepted_values:\n              arguments: {values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], quote: false}\n"}, run: [{cmd: dbt build --select stg_order_items, out: "PASS accepted_values"}]}
+- id: x505
+  type: match
+  section: data-tests
+  q: "Match each rule to the simplest test that covers it."
+  pairs: [["Every order has a customer that exists", "A built-in generic test"], ["Amounts are never negative, in eight models", "A custom generic test"], ["In one mart, refunds never exceed payments", "A singular test"], ["A long case expression gives the right label", "A unit test"]]
+  why: "`relationships` is built in. Write a generic test when a rule repeats, and a singular test when it applies once. A unit test checks the logic with rows you make up, so it works even if the real data has no such case yet."
+  docs: /docs/build/data-tests
+- id: x506
+  type: domc
+  section: unit-tests
+  q: "A model labels customers as new for 30 days, and gets today's date from a macro called `today()`. Its unit test passed last week and fails now. What makes the test reliable?"
+  a: ["Override today() with a fixed date"]
+  x: ["Override is_incremental with true", "Add a where config for the last 30 days", "Add one given row for each of the 30 days"]
+  why: "A unit test can replace the result of a macro under `overrides`. With a fixed date, the same rows always give the same answer. A `where` config is for data tests."
+  docs: /docs/build/unit-tests
+- id: x507
+  type: build
+  section: test-config
+  q: "A test has the default severity, `warn_if: '>0'` and `error_if: '>50'`. Order what dbt does when it finds 20 bad rows."
+  steps: ["Compile the test to a query", "Count the rows it returns", "Compare the count with error_if", "Compare the count with warn_if", "Report a warning"]
+  extra: ["Skip the models downstream"]
+  why: "`error_if` comes first, and 20 isn't above 50. It is above 0, so the result is a warning, and warnings don't stop anything."
+  docs: /reference/resource-configs/severity
+- id: x508
+  type: mc
+  section: data-tests
+  q: "A `relationships` test finds three orders whose customer was deleted at the source. Finance needs those orders to stay in the revenue, and you still want to hear about new cases. What do you do?"
+  a: "Point the three orders to an \"unknown\" customer row, and keep the test as it is"
+  x: ["Inner join the orders to the customers, so that the test and the revenue use the same rows", "Set `severity: warn` on the test, so that only new cases stop the job from now on", "Leave out the three orders in staging, so that every model works with the same rows"]
+  why: "An unknown row keeps the revenue complete and the test useful. A join or a filter would drop the orders, and a warning treats old and new cases the same."
+  docs: /docs/build/data-tests

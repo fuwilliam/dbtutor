@@ -1,0 +1,77 @@
+- id: x601
+  type: mc
+  section: freshness
+  q: "A loading tool writes `loaded_at` in local time, without a time zone. Freshness results are two hours off in summer and one hour off in winter. What's the right fix?"
+  a: "Convert the column to UTC in `loaded_at_field`, which can be a SQL expression"
+  x: ["Add two hours to `error_after`, which corrects the difference all year round", "Add a `filter` for the last two hours, which moves the newest row to UTC", "Run the check two hours later, which gives the clocks time to catch up"]
+  why: "dbt compares with the current time in UTC. A longer limit is wrong for half of the year, and a `filter` only limits which rows are read."
+  docs: /reference/resource-properties/freshness
+- id: x602
+  type: mc
+  section: freshness
+  q: "`budgets` is loaded on the first of each month, so the nightly job keeps failing on it. You still want an error when a month is missed. What do you change?"
+  code: |-
+    sources:
+      - name: erp
+        config:
+          loaded_at_field: loaded_at
+          freshness:
+            error_after: {count: 24, period: hour}
+        tables:
+          - name: invoices
+          - name: budgets
+  a: "Set `error_after` to 32 days on `budgets`, which replaces the limit from the source"
+  x: ["Set `warn_after` to 32 days on `budgets`, which replaces the limit from the source", "Set `error_after` to 32 days on `erp`, which only affects tables that are loaded monthly", "Set `freshness: null` on `budgets`, which makes dbt check the table once a month"]
+  why: "A table inherits each limit it doesn't set itself, so with only `warn_after` the 24 hours would still apply. `freshness: null` switches the check off."
+  docs: /reference/resource-properties/freshness
+  try: {files: {models/staging/_e.yml: "sources:\n  - name: erp\n    schema: raw\n    config:\n      loaded_at_field: loaded_at\n      freshness:\n        error_after: {count: 24, period: hour}\n    tables:\n      - name: budgets\n        identifier: orders\n        config:\n          freshness:\n            warn_after: {count: 30000, period: day}\n"}, run: [{cmd: "dbt source freshness --select source:erp", out: ERROR STALE}]}
+- id: x603
+  type: hotspot
+  section: sources
+  q: "The raw tables moved to a schema called `shop_v2`. Twenty staging models use `source('shop', ...)`. Click the one line to change."
+  code: |-
+    sources:
+      - name: shop
+        database: raw
+        schema: shop
+        tables:
+          - name: customers
+          - name: orders
+            identifier: shop_orders
+  line: 4
+  why: "`schema` is where the tables really are. If you changed `name`, every `source('shop', ...)` would break."
+  docs: /docs/build/sources
+  try: {files: {models/staging/_sources.yml: "sources:\n  - name: shop\n    schema: shop_v2\n    tables: [{name: customers}, {name: products}, {name: orders}, {name: order_items}]\n"}, run: [{cmd: dbt compile --select stg_orders, out: '"shop_v2"\."orders"'}]}
+- id: x604
+  type: fill
+  section: freshness
+  q: "The `orders` table has no timestamp, but the loading tool keeps a log table with one. Complete the source config: `___: select max(finished_at) from raw.load_log where table_name = 'orders'`"
+  accept: [loaded_at_query]
+  why: "`loaded_at_query` takes a full query when a single column isn't enough. You set either this or `loaded_at_field`, not both."
+  docs: /reference/resource-properties/freshness
+  try: {files: {models/staging/_f.yml: "sources:\n  - name: feed\n    schema: raw\n    tables:\n      - name: products\n        config:\n          loaded_at_query: select max(loaded_at) from raw.orders\n          freshness: {error_after: {count: 1, period: day}}\n"}, run: [{cmd: "dbt source freshness --select source:feed", out: ERROR STALE}]}
+- id: x605
+  type: mc
+  section: freshness
+  q: "You publish the dbt docs site by copying `index.html` and `manifest.json` to a web server. Descriptions and lineage show up, but column types and table sizes don't. Which file is missing?"
+  a: catalog.json
+  x: [run_results.json, sources.json, semantic_manifest.json]
+  why: "The manifest describes the project. What the warehouse knows, such as types and sizes, is in the catalog that `dbt docs generate` writes."
+  docs: /reference/artifacts/catalog-json
+- id: x606
+  type: domc
+  section: exposures
+  q: "The exposure `weekly_kpis` depends on `daily_revenue`. Someone removes the `revenue` column that the dashboard shows. When does dbt report that the dashboard will break?"
+  a: ["It doesn't, exposures only list models"]
+  x: ["When it parses the project", "When it builds the exposure", "When it runs dbt source freshness"]
+  why: "An exposure tells you which dashboards to check, not which columns they use. An enforced contract on `daily_revenue` would catch the missing column."
+  docs: /docs/build/exposures
+  try: {files: {models/marts/daily_revenue.sql: "select cast(ordered_at as date) as order_date, count(*) as orders\nfrom {{ ref('fct_orders') }}\ngroup by 1\n", models/marts/_e.yml: "exposures:\n  - name: weekly_kpis\n    type: dashboard\n    owner: {name: Sales team}\n    depends_on: [ref('daily_revenue')]\n"}, run: [{cmd: dbt build, out: "Completed successfully"}]}
+- id: x607
+  type: build
+  section: freshness
+  q: "Order the commands of a nightly job. It should stop before it builds anything if a source is late, and publish docs that match the new tables."
+  steps: ["dbt deps", "dbt source freshness", "dbt build", "dbt docs generate", "Copy the target folder to the docs site"]
+  extra: ["dbt build --empty"]
+  why: "Packages come first, because dbt can't read the project without them. The freshness check only protects the build if it runs before it. The docs read column types from the warehouse, so they come after the build."
+  docs: /reference/commands/source

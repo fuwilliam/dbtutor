@@ -6,8 +6,8 @@ Study notes, exercises, practice questions and a mock exam for the dbt Analytics
 
 - **Study notes:** a refresher on each exam topic, with examples, common mistakes and questions to check yourself with
 - **Exercises:** 26 small dbt projects, each with a problem to fix, covering the seven official exam topics
-- **Practice:** 228 original questions in all six official formats. Many can be tried on a live project
-- **Mock exam:** 65 questions in 2 hours, with a score for each topic
+- **Practice:** 232 original questions in all six official formats. Many can be tried on a live project
+- **Mock exam:** 65 questions in 2 hours that aren't in practice, with a score for each topic
 - **Progress:** levels, topic medals and trophies, saved in your browser
 - **Run locally:** the same exercises in your own terminal, with `python lab.py`
 
@@ -29,7 +29,7 @@ cd site && npm ci && npm run dev
 | Folder | What it is |
 |---|---|
 | `project/` | The dbt project every exercise starts from |
-| `content/` | Study notes, exercises and questions (YAML) |
+| `content/` | Study notes, exercises, practice questions and exam questions (YAML) |
 | `runtime/` | dbt in the browser, plus the content tests |
 | `site/` | Astro and Preact site |
 

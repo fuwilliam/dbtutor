@@ -1,8 +1,8 @@
-import { signal } from '@preact/signals';
+import { signal } from '@preact/signals'; import type { Attempt } from './report';
 /** day: last answered. streak: separate days in a row it was right. got: right at least once, not counting a retry on the day it was missed. The last three are missing in older saves. */
 export interface Answer { right: number; wrong: number; last: boolean; day?: string; streak?: number; got?: boolean }
-/** helped: exercises in `done` that were only solved after opening the solution. */
-export interface Progress { done: string[]; helped?: string[]; answers: Record<string, Answer>; exams: { at: number; score: number; total: number; topics: Record<string, [number, number]> }[] }
+/** exams.attempt: the answers, missing in older saves. helped: exercises in `done` that were only solved after opening the solution. */
+export interface Progress { done: string[]; helped?: string[]; answers: Record<string, Answer>; exams: { at: number; score: number; total: number; topics: Record<string, [number, number]>; attempt?: Attempt }[] }
 const KEY = 'dbtutor.progress.v1', empty = (): Progress => ({ done: [], answers: {}, exams: [] });
 function load(): Progress { try { const p = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { done: Array.isArray(p.done) ? p.done : [], helped: Array.isArray(p.helped) ? p.helped : [], answers: p.answers && typeof p.answers === 'object' ? p.answers : {}, exams: Array.isArray(p.exams) ? p.exams : [] }; } catch { return empty(); } }
 export const progress = signal<Progress>(typeof localStorage === 'undefined' ? empty() : load());

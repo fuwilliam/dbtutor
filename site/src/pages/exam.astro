@@ -1,5 +1,5 @@
 ---
-import Base from '../layouts/Base.astro'; import Exam from '../components/Exam'; import { questions } from '../lib/content';
+import Base from '../layouts/Base.astro'; import Exam from '../components/Exam'; import { examQuestions, questions, sectionLinks } from '../lib/content';
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 ---
-<Base title="Mock exam"><h1 class="sr">Mock exam</h1><Exam client:only="preact" bank={questions} base={base} /></Base>
+<Base title="Mock exam"><h1 class="sr">Mock exam</h1><Exam client:only="preact" bank={examQuestions} practice={questions} sections={sectionLinks} base={base} /></Base>

@@ -1,0 +1,67 @@
+- id: x701
+  type: mc
+  section: state
+  q: "`dbt_project.yml` builds marts as tables in production and as views everywhere else, by checking `target.name`. In CI, `state:modified` selects every mart, even when a pull request only edits one staging model. Why?"
+  a: "The setting has another value in CI, so dbt sees a changed config on every mart"
+  x: ["The CI schema starts empty, so dbt sees every mart as new until it has been built", "The staging model feeds the marts, so `state:modified` selects them as its children", "The job doesn't use `--defer`, so dbt compares the marts with the CI schema"]
+  why: "dbt compares two manifests, and `view` isn't `table`. What's in the CI schema plays no part. Children are only added with a plus, as in `state:modified+`."
+  docs: /reference/node-selection/state-comparison-caveats
+- id: x702
+  type: mc
+  section: retry
+  q: "The nightly job fails halfway. An engineer starts a new container with the same code, runs `dbt retry`, and dbt says it can't find a previous run. What's missing from the container?"
+  a: "The `target` folder of the failed run, which holds the result of each node"
+  x: ["The `logs` folder of the failed run, which lists the nodes that failed", "The production manifest, which records the last status of each node", "The `--defer` flag, which tells dbt where the finished tables are"]
+  why: "`dbt retry` reads `run_results.json`, which dbt wrote to `target/` in the first container. Save that folder, or point to a copy with `--state`."
+  docs: /reference/commands/retry
+  try: {setup: [rm -r target], run: [{cmd: dbt retry, out: "(?i)could not find previous run"}]}
+- id: x703
+  type: match
+  section: retry
+  q: "Last night `fct_orders` hit a database error, `dim_customers` wasn't built because of it, and a `unique` test on `stg_products` found duplicates. Match each selector to what it returns."
+  pairs: [["result:error", "fct_orders"], ["result:skipped", "dim_customers"], ["result:fail", "The unique test"], ["result:success", "stg_products"]]
+  why: "Errors are nodes that broke, and fails are tests that found bad rows. `stg_products` itself was built without trouble."
+  docs: /reference/node-selection/methods
+- id: x704
+  type: mc
+  section: state
+  q: "A pull request only deletes `old_report.sql`, a mart that nothing refs. CI runs `dbt build --select state:modified+ --state prod/`. What does dbt do?"
+  a: "Nothing, because the model is no longer in the project"
+  x: ["It builds the parents, because they've lost a child", "It drops the table, because its model was deleted", "It builds the whole project, because the DAG has changed"]
+  why: "Selectors pick from the current project, and the deleted model isn't in it. Its parents haven't changed. The table stays in production until someone drops it."
+  docs: /reference/node-selection/state-selection
+  try: {files: {models/marts/old_report.sql: "select * from {{ ref('fct_orders') }}\n"}, setup: [dbt parse, cp -r target prod_state], files_after: {models/marts/old_report.sql: null}, run: [{cmd: "dbt build --select state:modified+ --state prod_state", out: "Nothing to do"}]}
+- id: x705
+  type: mc
+  section: defer
+  q: "The CI schema is empty, and a pull request only changes `fct_orders`. It refs `stg_orders`, and `daily_revenue` refs `fct_orders`. CI runs the command below. What gets built, and what does `fct_orders` read?"
+  code: "dbt build --select state:modified+ --defer --state prod/"
+  a: "`fct_orders` and `daily_revenue`. It reads `stg_orders` from production"
+  x: ["Only `fct_orders`. It reads `stg_orders` from production", "`fct_orders` and `daily_revenue`. It reads a clone of `stg_orders` in the CI schema", "All three models. It reads `stg_orders` from the CI schema"]
+  why: "`state:modified+` picks the changed model and everything downstream. `stg_orders` isn't selected and isn't in the CI schema, so `--defer` sends that ref to production. Nothing is copied."
+  docs: /reference/node-selection/defer
+- id: x706
+  type: fill
+  section: state
+  q: "A pull request changes tags, configs and SQL across the project. You only want the models whose SQL changed. Complete the selector: `dbt ls --select state:modified.___ --state prod/`"
+  accept: [body]
+  why: "`state:modified.body` compares only the SQL. Others, such as `.configs` and `.macros`, look at one kind of change each."
+  docs: /reference/node-selection/methods
+  try: {setup: [dbt parse, cp -r target prod_state], files_after: {models/marts/dim_customers.sql: "{{ config(materialized='view') }}\nselect customer_id from {{ ref('stg_customers') }}\n", models/marts/_c.yml: "models:\n  - name: fct_orders\n    config: {materialized: view}\n"}, run: [{cmd: "dbt ls --resource-type model --select state:modified.body --state prod_state", out: "(?s)^(?!.*fct_orders).*dim_customers"}]}
+- id: x707
+  type: mc
+  section: defer
+  q: "On every merge, a job uploads a new production manifest. The tables themselves are built at night. At noon, your CI run with `--defer` fails, because `prod.dim_stores` doesn't exist. A colleague merged that model at 11:00. What's going on?"
+  a: "The manifest already lists the model, but production hasn't built it yet"
+  x: ["The model is new, and `--defer` only works for models that have changed", "The model is missing from the manifest, so dbt guessed its production name", "The CI job needs `--favor-state`, so that dbt waits for the production build"]
+  why: "Defer trusts the manifest and doesn't check that the table is there. Upload the manifest after a production build instead."
+  docs: /reference/node-selection/defer
+- id: x708
+  type: domc
+  section: retry
+  q: "`dbt build` fails on `fct_orders`. To look into it, you run `dbt test --select stg_orders`, which passes. You fix the model and run `dbt retry`. What gets rerun?"
+  a: ["Nothing, because the last command succeeded"]
+  x: ["The nodes that failed or were skipped in dbt build", "The whole dbt build", "Only fct_orders"]
+  why: "Each command writes over `run_results.json`, and `dbt retry` only knows the latest one. Here you'd run `dbt build --select fct_orders+`."
+  docs: /reference/commands/retry
+  try: {files: {models/marts/fct_orders.sql: "select nope from {{ ref('stg_orders') }}\n"}, setup: [dbt build, dbt test --select stg_orders], run: [{cmd: dbt retry, out: "(?i)nothing to do"}]}

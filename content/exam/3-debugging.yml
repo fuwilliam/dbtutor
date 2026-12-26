@@ -1,0 +1,93 @@
+- id: x301
+  type: mc
+  section: fixing
+  q: "You rename `status` to `order_status` in `stg_orders`. `dbt parse` passes, and so does `dbt run --select stg_orders`. You merge, and the nightly build fails. Where is the error most likely?"
+  a: "In a downstream model that still selects `status`, because parsing doesn't check column names"
+  x: ["In `stg_orders`, because a renamed column only appears after a run with `--full-refresh`", "In the source, because the YAML has to list the new column name before a model can use it", "In the manifest, because partial parsing keeps the old column name until the next full parse"]
+  why: "dbt Core doesn't check column names. Building `stg_orders+` before the merge would have shown the problem."
+  docs: /guides/debug-errors
+  try: {files: {models/staging/stg_orders.sql: "select id as order_id, customer_id, status as order_status, ordered_at, loaded_at\nfrom {{ source(\"shop\", \"orders\") }}\n"}, run: [{cmd: dbt run --select stg_orders, out: "Done. PASS=1"}, {cmd: dbt build, out: "(?s)Error in model fct_orders.*status"}]}
+- id: x302
+  type: mc
+  section: errors
+  q: "You run `dbt debug` on a new laptop and see this. What do you check first?"
+  code: |-
+    Configuration:
+      profiles.yml file [OK found and valid]
+      dbt_project.yml file [OK found and valid]
+    Required dependencies:
+     - git [OK found]
+    Connection test: [ERROR]
+  a: "The host and login details in the active target, because dbt found the profile but couldn't connect"
+  x: ["The profile name in `dbt_project.yml`, because it doesn't match an entry in `profiles.yml`", "The packages in `packages.yml`, because dbt needs them before it can open a connection", "The refs in the newest model, because the connection test runs the project's SQL"]
+  why: "Both files were read and matched, so the profile name is fine. What's left is how dbt reaches the warehouse. `dbt debug` doesn't look at models or packages."
+  docs: /reference/commands/debug
+- id: x303
+  type: hotspot
+  section: compiled
+  q: "The warehouse says there's no column called `completed`. Click the line to fix."
+  code: |-
+    {{ config(materialized='table') }}
+
+    select order_id, status
+    from {{ ref('stg_orders') }}
+    where status = {{ var('keep_status', 'completed') }}
+      and order_id is not null
+  line: 5
+  why: "Jinja prints the value without quotes, so the warehouse reads `completed` as a column name. Write `'{{ var(...) }}'`."
+  docs: /docs/build/jinja-macros
+  try: {files: {models/marts/kept.sql: "{{ config(materialized='table') }}\n\nselect order_id, status\nfrom {{ ref('stg_orders') }}\nwhere status = {{ var('keep_status', 'completed') }}\n  and order_id is not null\n"}, run: [{cmd: dbt build --select stg_orders kept, out: "(?i)column \"completed\" not found"}]}
+- id: x304
+  type: mc
+  section: git
+  q: "You merge `main` into your branch, and git stops at `stg_orders.sql` with this conflict. Other models on `main` already use the new column name. What do you do?"
+  code: |-
+    <<<<<<< HEAD
+        amount / 100.0 as order_total,
+    =======
+        amount / 100.0 as order_total_eur,
+    >>>>>>> main
+  a: "Keep the line from `main`, delete the markers, build `stg_orders+` and commit"
+  x: ["Keep the line under `HEAD`, because it's the newest version on `main`, and commit", "Commit the file as it is, because the pull request picks the right line when it merges", "Run `git pull` again, because the second time it takes every line from `main`"]
+  why: "`HEAD` is your own branch, and the part below the equals signs comes from `main`. Git leaves the choice to you, and the markers would break the SQL. Building the children shows whether the choice works."
+  docs: /docs/platform/git/merge-conflicts
+- id: x305
+  type: fill
+  section: flags
+  q: "CI treats every warning as an error. YAML for a model that no longer exists should stay a warning. Complete the flag: `--warn-error-options '{\"error\": \"all\", \"___\": [\"NoNodeForYamlKey\"]}'`"
+  accept: [warn]
+  why: "`error` takes a list or `all`, and `warn` names the exceptions. Its older name, `exclude`, is deprecated, and with every warning an error it fails the command."
+  docs: /reference/global-configs/warnings
+  try: {files: {models/marts/_old.yml: "models:\n  - name: old_model\n    description: Deleted last week\n"}, run: [{cmd: "dbt --no-partial-parse --warn-error-options '{\"error\": \"all\"}' parse", out: "Error[^$]*old_model"}, {cmd: "dbt --no-partial-parse --warn-error-options '{\"error\": \"all\", \"warn\": [\"NoNodeForYamlKey\"]}' parse", out: "(?s)^(?!.*Error).*old_model"}]}
+- id: x306
+  type: match
+  section: git
+  q: "You're working on a feature branch. Match each need to the git command."
+  pairs: [["See if the remote has new commits, without changing your files", "git fetch"], ["Get new commits from the remote and combine them with your branch", "git pull"], ["Combine another local branch with yours", "git merge"], ["Share your commits so you can open a pull request", "git push"]]
+  why: "`git pull` is a fetch followed by a merge (or a rebase, if you've set that). A fetch alone never touches your files."
+  docs: /docs/platform/git/version-control-basics
+- id: x307
+  type: mc
+  section: fixing
+  q: "`stg_orders` has 30 rows, one per order. This model returns 41, and revenue is too high. What's the right fix?"
+  code: |-
+    select
+        o.order_id,
+        o.order_total,
+        p.amount as paid
+    from {{ ref('stg_orders') }} o
+    left join {{ ref('stg_payments') }} p
+        on o.order_id = p.order_id
+  a: "Add up the payments per order first, then join that result to the orders"
+  x: ["Add `distinct` to the select, so that each order is returned only once", "Use an inner join, so that each order only matches its first payment", "Add a `unique` test on `order_id`, so that dbt removes the repeated rows"]
+  why: "An order paid in parts matches several payments, so it's repeated. `distinct` keeps those rows when the amounts differ, and an inner join repeats them too. A test reports the problem but doesn't fix it."
+  docs: /guides/debug-errors
+- id: x308
+  type: domc
+  section: errors
+  q: "It's your first day, and your dev schema is empty. `dbt run --select fct_orders` fails because `stg_orders` doesn't exist. Which command solves it?"
+  a: ["dbt build --select +fct_orders"]
+  x: ["dbt build --select fct_orders+", "dbt run --select fct_orders --full-refresh", "dbt compile --select +fct_orders"]
+  why: "The plus in front builds the parents first. Compiling writes SQL files, but creates nothing in the warehouse."
+  docs: /reference/node-selection/graph-operators
+  try: {run: [{cmd: dbt run --select fct_orders, out: "(?i)does not exist"}, {cmd: dbt build --select +fct_orders, out: "Completed successfully"}]}

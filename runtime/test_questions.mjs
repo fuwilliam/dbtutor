@@ -1,8 +1,8 @@
-// node runtime/test_questions.mjs [shard/total]: validates every question and runs its "test it yourself" commands on real dbt.
+// node runtime/test_questions.mjs [shard/total]: validates every practice and exam question and runs its "test it yourself" commands on real dbt.
 import fs from 'node:fs'; import { createRequire } from 'node:module'; import { nodeRuntime } from './node.mjs';
 const YAML = createRequire(new URL('../site/package.json', import.meta.url))('yaml');
-const dir = new URL('../content/questions/', import.meta.url), [shard, total] = (process.argv[2] ?? '1/1').split('/').map(Number);
-const all = fs.readdirSync(dir).sort().flatMap((f) => YAML.parse(fs.readFileSync(new URL(f, dir), 'utf8')));
+const dirs = ['questions', 'exam'].map((d) => new URL(`../content/${d}/`, import.meta.url)), [shard, total] = (process.argv[2] ?? '1/1').split('/').map(Number);
+const all = dirs.flatMap((dir) => fs.readdirSync(dir).sort().flatMap((f) => YAML.parse(fs.readFileSync(new URL(f, dir), 'utf8'))));
 const bad = [], need = { mc: ['a', 'x'], domc: ['a', 'x'], fill: ['accept'], match: ['pairs'], hotspot: ['code', 'line'], build: ['steps', 'extra'] };
 if (new Set(all.map((q) => q.id)).size !== all.length) bad.push('duplicate ids');
 for (const q of all) {
